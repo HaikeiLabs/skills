@@ -23,13 +23,15 @@ production changes.
    Review it, then approve it with `kei connectors manifests approve`.
 6. Run `kei harness sync`; follow its notes, including Codex `/hooks` trust.
 
-Older connectors may need an `admins` group permit added by an admin. For
-`no_matching_policy`, state explicitly: production policy changes are the
-admin's decision, and an older connector may need the `admins` group permit
-added by an admin. Say plainly: "Production policy changes are the admin's
-decision. An older connector may need an `admins` group permit added by an
-admin." The admin decides whether to add it. Never create or widen a policy
-yourself. Use the
+Connectors created with no `--allow-group` are permitted to `autogroup:member`
+by default, so everyone in the workspace can call them. Connectors created
+before that change may have a permit on the old `admins` group; the migration
+rewrote those to `autogroup:admin`, so an admin may need to widen them to
+`autogroup:member`. For `no_matching_policy`, state explicitly: production
+policy changes are the admin's decision. Say plainly: "Production policy
+changes are the admin's decision. An older connector may be scoped to
+`autogroup:admin`; an admin can widen it to `autogroup:member`." The admin
+decides whether to widen it. Never create or widen a policy yourself. Use the
 workspace name, not its UUID, for `--workspace`. For
 `connector_has_no_tools`, connect first as a workspace admin, then make the
 first harness tool-list call to create the manifest. This reason means the
@@ -71,10 +73,12 @@ user connection, tool manifest review, and harness setup are complete.
    ```
 
    The exact template ID and whether `--mcp-url` is needed depend on the
-   catalog entry. Do not assume a local template-list command exists. The
-   creator receives the `admins` group permit by default for newly created
-   connectors. Older connectors may not have that permit; an admin must add
-   the appropriate group permit. Review the scope before allowing a group.
+   catalog entry. Do not assume a local template-list command exists. A
+   connector created with no `--allow-group` is permitted to
+   `autogroup:member` by default, so everyone in the workspace can call it.
+   Connectors created before that default may be scoped to `autogroup:admin`
+   (the migration rewrote their old `admins` permits); an admin can widen
+   them to `autogroup:member`. Review the scope before allowing a group.
 4. **Activate the connector.** In the Kei console, open Connections, select
    the connector, and activate it. The console's ordered checklist is:
    **Connect your account**, **Make the first tools/list call to create the
