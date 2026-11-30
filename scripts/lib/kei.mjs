@@ -6,7 +6,7 @@ import http from 'node:http';
 //      (a profile id skips this step);
 //   2. GET /v1/model-config?profile_id= returns the endpoint and the model;
 //   3. the key comes from the audited, agent-scoped
-//      POST /v1/credentials:release with a `model` target (Kei ADR-051). The
+//      POST /v1/credentials:release with a `model` target. The
 //      release is allowed by the agent's model-profile assignment.
 // Only when the daemon has no release route (404) does the runner fall back to
 // the deprecated `credential` of GET /v1/model-config. A deny, or any other
@@ -86,7 +86,7 @@ function settings(env) {
 }
 
 /**
- * The model key through POST /v1/credentials:release (ADR-051). Returns
+ * The model key through POST /v1/credentials:release. Returns
  * `{key, expiresAt}` on allow, `null` when the daemon has no release route
  * (404, the only case that may fall back), and throws on a deny or any other
  * refusal.
@@ -97,7 +97,7 @@ async function releaseModelKey(profileId, { socketPath, token }) {
   if (status === 404) return null;
   if (status < 200 || status >= 300) {
     throw new Error(`kei-proxy credential release answered ${status} (${errorCode(body)}); `
-      + 'model credential release needs a kei-proxy with the model target (ADR-051)');
+      + 'model credential release needs a kei-proxy with the model target');
   }
   if (!body || body.schema !== RELEASE_RESPONSE_SCHEMA) throw new Error('kei-proxy returned a malformed credential release response');
   if (body.decision !== 'allow') {

@@ -196,13 +196,13 @@ test('timeouts count as benchmark errors with reason "timeout" and get a summary
 
 test('a backend: kei profile names a Kei model profile instead of an endpoint', () => {
   const yaml = 'profiles:\n  gemini-flash:\n    backend: kei\n    kei_model_profile: gemini-flash\n    temperature: 0\n    seed: 42\n'
-    + '  bedrock:\n    backend: kei\n    kei_model_profile: 88389a10-a26f-4fec-b00a-c9a44811f527\n'
+    + '  bedrock:\n    backend: kei\n    kei_model_profile: 55555555-5555-4555-8555-555555555555\n'
     + '    kei_agent_id: 44444444-4444-4444-8444-444444444444\n    run_timeout_seconds: 1800\n';
   assert.deepEqual(parseModelProfile(yaml, 'gemini-flash'), { backend: 'kei', keiModelProfile: 'gemini-flash', keiAgentId: undefined,
     model: undefined, baseUrlEnv: undefined, runTimeoutSeconds: undefined, temperature: 0, topP: undefined, topK: undefined,
     seed: 42, thinking: undefined });
   const bedrock = parseModelProfile(yaml, 'bedrock');
-  assert.equal(bedrock.keiModelProfile, '88389a10-a26f-4fec-b00a-c9a44811f527');
+  assert.equal(bedrock.keiModelProfile, '55555555-5555-4555-8555-555555555555');
   assert.equal(bedrock.keiAgentId, '44444444-4444-4444-8444-444444444444');
   assert.equal(bedrock.runTimeoutSeconds, 1800);
 });

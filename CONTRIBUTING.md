@@ -222,8 +222,7 @@ profile instead of an environment variable:
 The runner then resolves the model and endpoint from `kei-proxy serve` over
 its owner-only Unix socket, and runs as that runtime's Kei agent, the same
 contract as agentware's evals. The provider key comes from the audited,
-agent-scoped `POST /v1/credentials:release` with a `model` target (Kei
-ADR-051), and is released again when its `expires_at` passes. Only a daemon
+agent-scoped `POST /v1/credentials:release` with a `model` target, and is released again when its `expires_at` passes. Only a daemon
 without that route (404) falls back to the deprecated key in
 `GET /v1/model-config`. A deny, and a daemon that has the route but not the
 model target (400), fail closed, so keyed and keyless Kei profiles need a

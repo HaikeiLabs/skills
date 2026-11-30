@@ -29,7 +29,7 @@
  * resolves its model and endpoint from `kei-proxy serve` over
  * KEI_RUNTIME_SOCKET_PATH with KEI_RUNTIME_TOKEN (lib/kei.mjs), and runs as
  * that runtime's Kei agent. The provider key comes from the audited
- * POST /v1/credentials:release (Kei ADR-051), released again when its
+ * POST /v1/credentials:release, released again when its
  * expires_at passes. Only a daemon without that route (404) falls back to
  * GET /v1/model-config's deprecated key; a deny fails closed. The log names
  * the path used, never the key. The key goes only into a 0600 opencode config
@@ -326,7 +326,7 @@ async function main() {
     process.stderr.write(`model profile ${opts.modelProfile}: Kei model profile ${resolved.profileId}, model ${resolved.model}\n`);
     process.stderr.write(resolved.credentialSource === 'release'
       ? `model credential: released via POST /v1/credentials:release${resolved.expiresAt ? ` (expires_at ${resolved.expiresAt})` : ''}\n`
-      : 'model credential: from GET /v1/model-config (this kei-proxy has no release route; deprecated by ADR-051)\n');
+      : 'model credential: from GET /v1/model-config (this kei-proxy has no release route; deprecated)\n');
     if (opts.preflight) {
       await preflightModel({ model: opts.model, baseUrl: resolved.endpoint, apiKey: resolved.credential,
         label: `Kei model profile '${opts.kei.selector}'` });

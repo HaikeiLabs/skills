@@ -216,8 +216,8 @@ test('pi refuses a Kei profile with a provider key: its read tool could open its
     const opts = { modelProfile: 'gemini-flash', model: 'eval/gemini-flash' };
     Object.defineProperty(opts, 'modelEndpoint', { value: { baseURL: 'https://model.invalid/v1', apiKey: 'k' }, enumerable: false });
     assert.throws(() => HARNESSES.pi.env(opts, { cwd, skill: SKILL, cleanup: [] }), /--harness opencode/);
-    // A keyless Kei profile (a tailnet server) still runs on pi.
-    const keyless = { modelProfile: 'sparks', model: 'eval/glm' };
+    // A keyless Kei profile (a self-hosted server) still runs on pi.
+    const keyless = { modelProfile: 'glm-5.3-flash', model: 'eval/glm' };
     Object.defineProperty(keyless, 'modelEndpoint', { value: { baseURL: 'https://model.invalid/v1', apiKey: '' }, enumerable: false });
     HARNESSES.pi.env(keyless, { cwd, skill: SKILL, cleanup: [] });
     const models = JSON.parse(readFileSync(path.join(cwd, '.eval-pi-agent', 'models.json'), 'utf8'));
