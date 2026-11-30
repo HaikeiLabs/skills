@@ -44,7 +44,11 @@ OpenAI-compatible base URL), `default_model`, `auth_type` (`none` or
 `secret_ref` that point into **your** secret store (kei-connector-runtime
 `runtime/model_profile.go:14-28`). The provider API key never passes through
 Kei. kei-proxy reads it from `secret_ref` with the runtime's own cloud
-identity. That IAM setup, and credential sync, are in **kei-runtime-setup**.
+identity. The key gets into that store one of two ways: credential sync
+delivers it once, or you write it yourself and create the profile with
+`--secret-ref` (Kei stores only the reference; needs the HAI-1190 release).
+That IAM setup, credential sync, and the secret-reference path are in
+**kei-runtime-setup**.
 
 Profiles live at the organization or workspace level. An agent's assignment is
 a separate relationship from the profile.
@@ -83,7 +87,9 @@ kei model-profiles readiness PROFILE --workspace WS   # can runtimes reach the p
 ```
 
 `PROFILE` is an ID or a display name. API keys for `create` and `update
---rotate-key` come from stdin only.
+--rotate-key` come from stdin only. To use a secret already in your credential
+store instead, pass `--secret-ref REF` to `create` or `update` with
+`--auth-type api_key`: no key is read and no credential sync is needed.
 
 ### Which profile the runtime gets [implemented]
 

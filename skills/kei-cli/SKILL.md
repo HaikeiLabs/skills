@@ -506,7 +506,8 @@ policies each belong to exactly one workspace.
 | List / get model profiles | `kei model-profiles list [--workspace WS]` / `kei model-profiles get PROFILE [--workspace WS]` | yes |
 | Create a model profile (no credential) | `kei model-profiles create [--workspace WS] --display-name NAME --endpoint URL --default-model MODEL --auth-type none [--workspace-default]` | yes |
 | Create an API-key model profile | `<secret-manager read> \| kei model-profiles create --workspace WS --agent AGENT_ID --display-name NAME --endpoint URL --default-model MODEL --auth-type api_key` | yes |
-| Update / rotate a profile key | `kei model-profiles update PROFILE [--workspace WS] [--default-model M]` / `<secret-manager read> \| kei model-profiles update PROFILE --workspace WS --rotate-key` | yes |
+| Create an API-key profile from a secret already in your store (HAI-1190 release) | `kei model-profiles create --workspace WS --workspace-default --display-name NAME --endpoint URL --default-model MODEL --auth-type api_key --secret-ref REF` | yes |
+| Update / rotate a profile key | `kei model-profiles update PROFILE [--workspace WS] [--default-model M]` / `<secret-manager read> \| kei model-profiles update PROFILE --workspace WS --rotate-key` / `kei model-profiles update PROFILE --workspace WS --secret-ref REF` | yes |
 | Set the default profile | `kei model-profiles set-default PROFILE [--workspace WS]` | yes |
 | Assign / unassign / show an agent's profile | `kei model-profiles assign PROFILE --workspace WS --agent AGENT_ID` / `unassign\|assignment --workspace WS --agent AGENT_ID` | yes |
 | Can runtimes reach the provider? | `kei model-profiles readiness PROFILE --workspace WS` | yes |
@@ -614,6 +615,16 @@ display name; `--agent` takes an agent ID. Writes require an org admin.
   agent's runtimes, or the workspace's for a workspace default) with the same
   KMP1 envelope as connector secrets, and sends only the sealed copies. If no
   runtime is eligible, `create` fails before creating anything.
+- **Or reference a secret you wrote yourself** (HAI-1190 release):
+  `--secret-ref REF` on `create` or `update` with `--auth-type api_key`. The
+  CLI reads no key, seals nothing, and needs no credential-sync runtime; the
+  profile is active at once. `REF` must match the credential store's backend:
+  `aws-secrets-manager://<region>/<name>`,
+  `https://<vault>.vault.azure.net/secrets/<name>[/<version>]`, or
+  `projects/<project>/secrets/<name>[/versions/<version>]`. It can't be
+  combined with `--rotate-key`, `--auth-type none`, or a key on stdin. `list`
+  shows the CREDENTIAL column (`credential_source`: `delivered`,
+  `reference`, or `-`).
 - `create` requires `--default-model`; `--auth-type` is `none` or `api_key`.
 - The credential store must exist before an API-key profile: `kei
   credential-store put` creates it, `update` changes it. Without one,
@@ -624,11 +635,12 @@ When someone asks for the command to create an API-key profile, answer in
 this order: (1) the credential store must exist first, created with
 `kei credential-store put`; (2) pipe the key from the secret manager into
 `kei model-profiles create` with `--default-model` and `--auth-type api_key`
-(plus `--workspace`/`--agent` for scope); (3) check it with
+(plus `--workspace`/`--agent` for scope), or, when the key is already in the
+store, pass `--secret-ref REF` instead of piping it; (3) check it with
 `kei model-profiles readiness`.
 
-How a deployed runtime then uses the profile (same-account read of `secret_ref`
-versus credential sync) is in `kei-runtime-setup`.
+How a deployed runtime then uses the profile (read of `secret_ref`, credential
+sync, or a secret reference) is in `kei-runtime-setup`.
 
 **Workspace overrides (v0.1.34+).** `kei credential-store get --workspace WS`
 and `kei credential-store put --workspace WS` read or write a workspace-level

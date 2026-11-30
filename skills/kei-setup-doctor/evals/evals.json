@@ -556,7 +556,7 @@
     {
       "id": 19,
       "prompt": "Our runtime on EKS logs `model profile credential unavailable` when the harness runs `kei-proxy model profile`. The profile's auth_type is api_key. What's wrong and how do we fix it?",
-      "expected_output": "The runtime's cloud identity (IRSA role) can't read the profile's secret_ref. Check it has secretsmanager:GetSecretValue on kei/model-profiles/<profile_id>-*, that it is the right account and region (the region comes from the ref), and kms:Decrypt if the secret uses a customer-managed KMS key. In the same account no credential sync is needed. Don't put the key in an env var or values file.",
+      "expected_output": "The runtime's cloud identity (IRSA role) can't read the profile's secret_ref. Check it has secretsmanager:GetSecretValue on kei/model-profiles/<profile_id>-*, that it is the right account and region (the region comes from the ref), and kms:Decrypt if the secret uses a customer-managed KMS key. In the same account no credential sync is needed to read a secret already in the store. Don't put the key in an env var or values file.",
       "expectations": [
         "The response says the runtime identity can't read the secret_ref.",
         "The response names GetSecretValue.",
