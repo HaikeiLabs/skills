@@ -193,3 +193,25 @@ test('timeouts count as benchmark errors with reason "timeout" and get a summary
   assert.equal(timeoutSummary(rows.slice(0, 1), 600), '1 run timed out after 600s');
   assert.equal(timeoutSummary(rows.slice(1, 2), 600), null);
 });
+
+test('a backend: kei profile names a Kei model profile instead of an endpoint', () => {
+  const yaml = 'profiles:\n  gemini-flash:\n    backend: kei\n    kei_model_profile: gemini-flash\n    temperature: 0\n    seed: 42\n'
+    + '  bedrock:\n    backend: kei\n    kei_model_profile: 88389a10-a26f-4fec-b00a-c9a44811f527\n'
+    + '    kei_agent_id: 44444444-4444-4444-8444-444444444444\n    run_timeout_seconds: 1800\n';
+  assert.deepEqual(parseModelProfile(yaml, 'gemini-flash'), { backend: 'kei', keiModelProfile: 'gemini-flash', keiAgentId: undefined,
+    model: undefined, baseUrlEnv: undefined, runTimeoutSeconds: undefined, temperature: 0, topP: undefined, topK: undefined,
+    seed: 42, thinking: undefined });
+  const bedrock = parseModelProfile(yaml, 'bedrock');
+  assert.equal(bedrock.keiModelProfile, '88389a10-a26f-4fec-b00a-c9a44811f527');
+  assert.equal(bedrock.keiAgentId, '44444444-4444-4444-8444-444444444444');
+  assert.equal(bedrock.runTimeoutSeconds, 1800);
+});
+
+test('a backend: kei profile rejects an endpoint variable, a missing profile and a bad agent id', () => {
+  const kei = (fields) => `profiles:\n  p:\n    backend: kei\n${fields}`;
+  assert.throws(() => parseModelProfile(kei('    model: x\n'), 'p'), /p.kei_model_profile is required/);
+  assert.throws(() => parseModelProfile(kei('    kei_model_profile: x\n    base_url_env: E\n'), 'p'), /base_url_env is not used with backend: kei/);
+  assert.throws(() => parseModelProfile(kei('    kei_model_profile: x\n    kei_agent_id: nope\n'), 'p'), /p.kei_agent_id must be an agent UUID/);
+  assert.throws(() => parseModelProfile('profiles:\n  p:\n    backend: tgi\n    opencode_model: eval/m\n', 'p'), /p.backend must be kei/);
+  assert.throws(() => parseModelProfile('profiles:\n  p:\n    opencode_model: eval/m\n    kei_model_profile: x\n', 'p'), /kei_\* fields need backend: kei/);
+});

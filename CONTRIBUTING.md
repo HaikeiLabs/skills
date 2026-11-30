@@ -208,6 +208,29 @@ export EVAL_DEEPSEEK_BASE_URL=http://spark-f5ea:8000/v1
 export EVAL_QWEN_BASE_URL=http://pedrogpt:8000/v1
 ```
 
+**Kei model profiles (`backend: kei`).** A profile can name a Kei model
+profile instead of an environment variable:
+
+```yaml
+  gemini-flash:
+    backend: kei
+    kei_model_profile: gemini-flash   # display name, or the profile id (UUID)
+    # kei_agent_id: <agent UUID>      # optional; default: the runtime's own agent
+    run_timeout_seconds: 1800
+```
+
+The runner then resolves the model, endpoint and provider key once, from
+`kei-proxy serve` over its owner-only Unix socket, and runs as that runtime's
+Kei agent, the same contract as agentware's evals. It needs
+`KEI_RUNTIME_SOCKET_PATH` (no default is guessed) and `KEI_RUNTIME_TOKEN` in
+the environment. The key is written only to a 0600 opencode config file in a
+private temp directory outside the eval project, removed after each run. It is
+scrubbed from every saved response and stderr and never printed. An unknown
+name, two assigned profiles with the same name (use the id), a revoked
+profile or a down daemon block the run (exit 2). A profile with a key runs
+only with `--harness opencode`, because pi's read tool could open its key
+file. `--profiles FILE` reads another profiles file.
+
 **A worked run.** One skill against the GLM profile, three repeats, no
 without-skill baseline, cases 1–8 only:
 
