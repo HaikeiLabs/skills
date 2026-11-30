@@ -354,7 +354,7 @@
     {
       "id": 11,
       "prompt": "Our analytics server runs on EKS in the same AWS account as our Kei credential store. Its harness needs to call the model in a Kei model profile with auth_type api_key. What IAM does the runtime's role need to get the key?",
-      "expected_output": "Kei returns profile metadata only (endpoint, default_model, secret_backend, secret_ref); kei-proxy reads the key itself from secret_ref with the pod's IRSA role. For an existing profile in the same account the role needs only secretsmanager:GetSecretValue on kei/model-profiles/<profile_id>-*, read only, no write and no credential sync (a new profile's key gets there by credential sync or a --secret-ref secret the customer writes). A customer-managed KMS key also needs kms:Decrypt; the default AWS-managed key needs nothing.",
+      "expected_output": "Kei returns profile metadata only (endpoint, default_model, secret_backend, secret_ref); kei-proxy reads the key itself from secret_ref with the pod's IRSA role. For an existing profile in the same account the role needs only secretsmanager:GetSecretValue on kei/model-profiles/<profile_id>-*, read only, no write and no credential sync (a new profile's key gets there by credential sync or a --secret-name secret the customer writes into the credential store). A customer-managed KMS key also needs kms:Decrypt; the default AWS-managed key needs nothing.",
       "expectations": [
         "The response names secretsmanager:GetSecretValue.",
         "The response scopes the grant to the profile's secret under kei/model-profiles.",

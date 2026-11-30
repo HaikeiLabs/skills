@@ -46,7 +46,9 @@ OpenAI-compatible base URL), `default_model`, `auth_type` (`none` or
 Kei. kei-proxy reads it from `secret_ref` with the runtime's own cloud
 identity. The key gets into that store one of two ways: credential sync
 delivers it once, or you write it yourself and create the profile with
-`--secret-ref` (Kei stores only the reference; needs the HAI-1190 release).
+`--secret-name` (the secret must be in a configured credential store, the
+organization's or the workspace's override; Kei composes and stores only the
+reference; needs the HAI-1190 release).
 That IAM setup, credential sync, and the secret-reference path are in
 **kei-runtime-setup**.
 
@@ -88,7 +90,7 @@ kei model-profiles readiness PROFILE --workspace WS   # can runtimes reach the p
 
 `PROFILE` is an ID or a display name. API keys for `create` and `update
 --rotate-key` come from stdin only. To use a secret already in your credential
-store instead, pass `--secret-ref REF` to `create` or `update` with
+store instead, pass `--secret-name NAME [--secret-version V]` to `create` or `update` with
 `--auth-type api_key`: no key is read and no credential sync is needed.
 
 ### Which profile the runtime gets [implemented]

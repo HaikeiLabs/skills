@@ -343,7 +343,7 @@ Which path applies:
 | Runtime | What it needs |
 |---|---|
 | Same cloud account as the credential store, **existing** profile (its key is already in the store) | **Read on that one secret.** No sync key, no delivery, no write. |
-| Same cloud account, **new** profile or new key | Either credential sync (next section) to deliver the key once, or a secret reference: you write the key into the store and create the profile with `--secret-ref` (see [Use an existing secret](#use-an-existing-secret-no-credential-sync)). Then read on that secret. |
+| Same cloud account, **new** profile or new key | Either credential sync (next section) to deliver the key once, or a secret reference: you write the key into a configured credential store and create the profile with `--secret-name` (see [Use an existing secret](#use-an-existing-secret-no-credential-sync)). Then read on that secret. |
 | Its own, different store | Credential sync (next section) to deliver a new or rotated key into that store. |
 
 Today a same-account runtime can't put a **new** key in the store by reading
@@ -354,7 +354,7 @@ example `aws-secrets-manager`); kei-proxy >= 0.7 requires this setting to read
 model-profile or connector secrets.
 
 The AWS statement for the same-account case (read only, one secret; for a
-`--secret-ref` profile, use the ARN of the secret it names):
+`--secret-name` profile, use the ARN of the secret it names):
 
 ```json
 {
@@ -416,29 +416,37 @@ identity-mode `opaque_ref` connectors are gated (see below).
 
 Needs the Kei control plane and `kei` CLI release that ships HAI-1190.
 
-1. Write the provider key into your vault yourself, with your own tooling.
+The secret must live in a **configured credential store**: the
+organization's store, or the workspace's override store (step 1 below). Kei
+builds the reference from that store's vault, region or project, so a full
+reference to anywhere else is rejected. If the key is in another vault,
+configure that vault as the workspace's override store first
+(`kei credential-store put --workspace WS ...`).
+
+1. Write the provider key into that store yourself, with your own tooling.
    Kei never writes to your store on this path.
-2. Create the profile with a reference to that secret instead of the key:
+2. Create the profile with the secret's **name** instead of the key:
 
    ```sh
    kei model-profiles create --workspace WS --workspace-default \
      --display-name openai --endpoint https://api.openai.com/v1 \
      --default-model gpt-4.1 --auth-type api_key \
-     --secret-ref aws-secrets-manager://us-east-1/acme/openai
+     --secret-name openai-prod [--secret-version VERSION]
    ```
 
-   In the console, choose **Use a secret already in your store**. The
-   reference must match the credential store's backend:
-   `aws-secrets-manager://<region>/<name>`,
-   `https://<vault>.vault.azure.net/secrets/<name>[/<version>]`, or
-   `projects/<project>/secrets/<name>[/versions/<version>]`. The organization
-   still needs an active credential store (step 1 below).
+   In the console, choose **Use a secret already in your store**. Give the
+   name as it appears in the store; the store's `secret_name_prefix` is not
+   added. `--secret-version` pins an Azure Key Vault version (32 hex
+   characters) or a GCP Secret Manager version number; AWS takes none. The
+   profile then shows `credential_source: reference`, `secret_name`,
+   `secret_version` and the composed `secret_ref`.
 3. The profile is active at once: there is no delivery to claim. The runtime
-   needs **read-only** access on that one secret (for AWS,
+   needs **read-only** access on that vault or secret (for AWS,
    `secretsmanager:GetSecretValue` on its ARN). No sync key, no write.
 
-To rotate, write the new value to the same secret, or point the profile at a
-new one with `kei model-profiles update PROFILE --workspace WS --secret-ref REF`.
+To rotate, write the new value to the same secret, or point the profile at
+another one with
+`kei model-profiles update PROFILE --workspace WS --secret-name NAME`.
 
 ##### Set up credential sync
 
@@ -502,9 +510,9 @@ ever sealed to this runtime.
 
 **5. Run sync after every key or secret change.** Supervisors don't run it for
 you yet. For example, the openwebui-kei image's entrypoint starts bootstrap,
-`serve` and heartbeat, but it does not run credential sync. An openwebui-kei
-release with a sync loop is in progress, and HAI-1191 tracks moving sync into
-`serve`.
+`serve` and heartbeat, but it does not run credential sync. openwebui-kei#59
+adds the loop below to that entrypoint (it logs the last 5 stderr lines of a
+failed run), and HAI-1191 tracks moving sync into `serve`.
 - Each run claims **one** pending delivery. Repeat until the output shows
   `"claimed": false`.
 - Run it with the same `KEI_RUNTIME_STATE_DIR` as `kei-proxy serve`.
@@ -779,7 +787,8 @@ kei connectors list --workspace WS           # the connector is active once its 
   **`secretsmanager:GetSecretValue`** (AWS) on
   `kei/model-profiles/<profile_id>-*`, with **no credential sync** and no
   write. A **new** profile's key gets into the store by credential sync or by
-  `--secret-ref` (you write the secret, Kei stores only the reference). Say the harness calls **`kei-proxy model profile`** (or
+  `--secret-name` (you write the secret into a configured credential store,
+  and Kei stores only the reference). Say the harness calls **`kei-proxy model profile`** (or
   `GET /v1/model-config`) for the profile **assigned** to the runtime's agent,
   refreshes it, and **fails closed**; never hardcode the endpoint or key.
 - Whenever someone asks whether a supervisor or entrypoint (such as the

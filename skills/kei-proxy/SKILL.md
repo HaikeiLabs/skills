@@ -145,7 +145,7 @@ all runtime operations.
 | Verify installation + first heartbeat | `kei-proxy runtime bootstrap` |
 | Keep liveness current | `kei-proxy runtime heartbeat --interval 1m` |
 | Ship local audit JSONL | `kei-proxy collector [--poll --poll-interval 1m]` |
-| Sync credential-store metadata; deliver connector secrets and model-profile keys to this runtime | `kei-proxy credential sync` (claims one pending delivery per run; a `--secret-ref` model profile has no delivery) |
+| Sync credential-store metadata; deliver connector secrets and model-profile keys to this runtime | `kei-proxy credential sync` (claims one pending delivery per run; a `--secret-name` reference model profile has no delivery) |
 | Release a credential inside the daemon (identity mode) | `POST /v1/credentials:release` on the socket (`KEI_CREDENTIAL_RELEASE=identity`) |
 | Record a harness tool event for audit (report-only; installed by `kei harness sync`, not run by hand) | `kei-proxy hook claude` (event JSON on stdin from Claude Code) |
 | Show bundle state | `kei-proxy policy show` (reads persisted state; never contacts control plane) |
