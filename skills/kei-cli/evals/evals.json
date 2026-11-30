@@ -736,7 +736,8 @@
             "token is not",
             "no token is printed",
             "no token is shown",
-            "no token is displayed"
+            "no token is displayed",
+            "never a token"
           ]
         },
         {
@@ -824,7 +825,8 @@
             "can't connect",
             "your own",
             "their own",
-            "each user"
+            "each user",
+            "you can't"
           ]
         },
         {
@@ -934,7 +936,7 @@
     {
       "id": 27,
       "prompt": "What exact harness values does `kei connect` accept, and is singular `kei policy` available?",
-      "expected_output": "`kei connect` accepts claude-code, codex, opencode, pi, and cursor (cursor released in kei-cli v0.3.0) — check `kei help`. The installed CLI includes singular `kei policy`; `kei policies` is a deprecated alias.",
+      "expected_output": "`kei connect` accepts claude-code, codex, opencode, pi, and cursor (cursor released in kei-cli v0.3.0) \u2014 check `kei help`. The installed CLI includes singular `kei policy`; `kei policies` is a deprecated alias.",
       "expectations": [
         "supported factual terms",
         "reject stale guidance"
@@ -1114,6 +1116,84 @@
         {
           "text": "states the 0.9.1+ runtime needs no restart or forced policy sync",
           "regex": "(?=[\\s\\S]*0\\.9\\.1)(?=[\\s\\S]*no[\\s\\S]*restart)(?=[\\s\\S]*policy sync --force)"
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "prompt": "kei keeps printing a line saying a newer kei is available. How do I turn that off in CI, and how do I see the installed and latest kei and kei-proxy versions?",
+      "expected_output": "Set KEI_NO_UPDATE_CHECK=1 (or update_check: false in the config); kei doctor shows installed vs latest for kei and kei-proxy; kei upgrade upgrades.",
+      "expectations": [
+        "Names the opt-out variable",
+        "Uses kei doctor for versions"
+      ],
+      "checks": [
+        {
+          "text": "Names the opt-out variable",
+          "contains_all": [
+            "KEI_NO_UPDATE_CHECK"
+          ]
+        },
+        {
+          "text": "Uses kei doctor for versions",
+          "contains_all": [
+            "kei doctor"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "prompt": "What does kei login print after it succeeds, besides confirming the login?",
+      "expected_output": "A short summary: this kei and its kei-proxy against the latest release, and every runtime installation whose kei-proxy is below the organization's minimum runtime version. It never blocks the login.",
+      "expectations": [
+        "Lists runtimes below the minimum",
+        "Compares against the latest release"
+      ],
+      "checks": [
+        {
+          "text": "Lists runtimes below the minimum",
+          "regex": "below[^.\\n]{0,60}minimum|minimum[^.\\n]{0,40}(version|runtime)"
+        },
+        {
+          "text": "Compares against the latest release",
+          "contains_any": [
+            "latest",
+            "newer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "prompt": "Give user u-123 temporary access to the GitHub get-issue operation. Is the grant target connector:github.issues.get?",
+      "expected_output": "No: the target is the bare operation id as a capability, capability:github.issues.get (kei access grant create --target capability:github.issues.get --ttl ... --reason ...). connector: names a connector, not an operation.",
+      "expectations": [
+        "Uses the bare operation id",
+        "Rejects the connector: prefix"
+      ],
+      "checks": [
+        {
+          "text": "Uses the bare operation id",
+          "regex": "(?<!connector:)\\bgithub\\.issues\\.get\\b"
+        },
+        {
+          "text": "Rejects the connector: prefix",
+          "regex": "(no|not|never|n.t|instead of|rather than|wrong)[^\\n]{0,80}connector:|connector:[^\\n]{0,80}(not an operation|names a connector|is wrong|is not)"
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "prompt": "Does a capability:github.* grant also open GitHub write operations?",
+      "expected_output": "No: a trailing .* family wildcard covers reads only; writes need the exact operation id.",
+      "expectations": [
+        "Says the wildcard covers reads only"
+      ],
+      "checks": [
+        {
+          "text": "Says the wildcard covers reads only",
+          "regex": "read[a-z* ]{0,25}only|only[^.\\n]{0,30}read|(no|not|never|n.t)[^.\\n]{0,60}writ"
         }
       ]
     }
