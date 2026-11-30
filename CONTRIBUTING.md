@@ -219,11 +219,17 @@ profile instead of an environment variable:
     run_timeout_seconds: 1800
 ```
 
-The runner then resolves the model, endpoint and provider key once, from
-`kei-proxy serve` over its owner-only Unix socket, and runs as that runtime's
-Kei agent, the same contract as agentware's evals. It needs
-`KEI_RUNTIME_SOCKET_PATH` (no default is guessed) and `KEI_RUNTIME_TOKEN` in
-the environment. The key is written only to a 0600 opencode config file in a
+The runner then resolves the model and endpoint from `kei-proxy serve` over
+its owner-only Unix socket, and runs as that runtime's Kei agent, the same
+contract as agentware's evals. The provider key comes from the audited,
+agent-scoped `POST /v1/credentials:release` with a `model` target (Kei
+ADR-051), and is released again when its `expires_at` passes. Only a daemon
+without that route (404) falls back to the deprecated key in
+`GET /v1/model-config`. A deny, and a daemon that has the route but not the
+model target (400), fail closed, so keyed and keyless Kei profiles need a
+kei-proxy with model release. The log names the path used, never the key. It
+needs `KEI_RUNTIME_SOCKET_PATH` (no default is guessed) and
+`KEI_RUNTIME_TOKEN` in the environment. The key is written only to a 0600 opencode config file in a
 private temp directory outside the eval project, removed after each run. It is
 scrubbed from every saved response and stderr and never printed. An unknown
 name, two assigned profiles with the same name (use the id), a revoked

@@ -26,9 +26,13 @@
  *
  * A `backend: kei` profile names a Kei model profile (kei_model_profile: id or
  * display name, optional kei_agent_id) instead of an endpoint. The runner
- * resolves its model, endpoint and provider key once, from `kei-proxy serve`
- * over KEI_RUNTIME_SOCKET_PATH with KEI_RUNTIME_TOKEN (lib/kei.mjs), and runs
- * as that runtime's Kei agent. The key goes only into a 0600 opencode config
+ * resolves its model and endpoint from `kei-proxy serve` over
+ * KEI_RUNTIME_SOCKET_PATH with KEI_RUNTIME_TOKEN (lib/kei.mjs), and runs as
+ * that runtime's Kei agent. The provider key comes from the audited
+ * POST /v1/credentials:release (Kei ADR-051), released again when its
+ * expires_at passes. Only a daemon without that route (404) falls back to
+ * GET /v1/model-config's deprecated key; a deny fails closed. The log names
+ * the path used, never the key. The key goes only into a 0600 opencode config
  * file in a private temp directory, removed after each run; it is scrubbed
  * from every saved response and stderr and never printed. A profile that
  * cannot be resolved blocks the run (exit 2). Keyed profiles need
@@ -73,7 +77,7 @@ import { gradeChecks, hasChecks, MISSING_CHECKS, missingChecksSummary } from './
 import { makeBenchmark, belowThreshold } from './lib/benchmark.mjs';
 import { resolveSkillsDir } from './lib/paths.mjs';
 import { HARNESSES } from './lib/harnesses.mjs';
-import { resolveKeiModel } from './lib/kei.mjs';
+import { currentModelKey, resolveKeiModel } from './lib/kei.mjs';
 import { stageSkill } from './lib/stage.mjs';
 import { noAnswer, parseModelProfile, resolveRunTimeoutSeconds, runCommand, runError, timeoutSummary, timingRecord } from './lib/run.mjs';
 
@@ -148,6 +152,8 @@ async function answer(skill, prompt, withSkill, opts, runDir) {
   const cwd = scratchProject(skill, path.join(opts.skillsDir, skill), withSkill, opts.harness);
   const outFile = path.join(cwd, 'last-message.md');
   const [cmd, args] = HARNESSES[opts.harness].command(prompt, opts.model, cwd, outFile, { ...opts, skill });
+  // A released key past its expires_at is released again; a deny throws.
+  await opts.modelEndpoint?.refresh?.();
   // Private files a harness env writes (a keyed model config); removed after the run.
   const cleanup = [];
   let res;
@@ -188,8 +194,11 @@ async function answer(skill, prompt, withSkill, opts, runDir) {
 // A harness that echoes the provider key (an error dump, a debug line) must
 // not carry it into response.md, stderr.txt or the log.
 function scrubKey(text, opts) {
-  const key = opts.modelEndpoint?.apiKey;
-  return key && typeof text === 'string' ? text.split(key).join('[redacted]') : text;
+  if (typeof text !== 'string' || !opts.modelEndpoint) return text;
+  const keys = new Set([opts.modelEndpoint.apiKey, ...(opts.modelEndpoint.seenKeys ?? [])].filter(Boolean));
+  let out = text;
+  for (const key of keys) out = out.split(key).join('[redacted]');
+  return out;
 }
 
 // Every check fails on a run with no answer (a not_contains check would
@@ -307,10 +316,17 @@ async function main() {
     // it never serializes with opts).
     const resolved = await resolveKeiModel({ ...opts.kei });
     opts.model = `eval/${resolved.model}`;
-    Object.defineProperty(opts, 'modelEndpoint', {
-      value: { baseURL: resolved.endpoint, apiKey: resolved.credential }, enumerable: false,
+    const endpoint = { baseURL: resolved.endpoint };
+    Object.defineProperties(endpoint, {
+      apiKey: { get: () => resolved.credential, enumerable: false },
+      seenKeys: { value: resolved.seenKeys, enumerable: false },
+      refresh: { value: () => currentModelKey(resolved), enumerable: false },
     });
+    Object.defineProperty(opts, 'modelEndpoint', { value: endpoint, enumerable: false });
     process.stderr.write(`model profile ${opts.modelProfile}: Kei model profile ${resolved.profileId}, model ${resolved.model}\n`);
+    process.stderr.write(resolved.credentialSource === 'release'
+      ? `model credential: released via POST /v1/credentials:release${resolved.expiresAt ? ` (expires_at ${resolved.expiresAt})` : ''}\n`
+      : 'model credential: from GET /v1/model-config (this kei-proxy has no release route; deprecated by ADR-051)\n');
     if (opts.preflight) {
       await preflightModel({ model: opts.model, baseUrl: resolved.endpoint, apiKey: resolved.credential,
         label: `Kei model profile '${opts.kei.selector}'` });
