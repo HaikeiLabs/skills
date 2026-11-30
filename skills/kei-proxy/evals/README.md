@@ -32,6 +32,15 @@ Case 8 covers what `kei-proxy hook claude` records for a failed call and an aske
 
 Cases 14 and 15 cover the model routes on the `kei-proxy serve` socket: `GET /v1/model-config`, `GET /v1/models` and `GET /v1/model-profiles`, and no `POST /v1/chat/completions` (the harness calls the model itself).
 
+Cases 16 to 20 cover kei-proxy 0.12.0 to 0.12.2 (kei-connector-runtime
+proxy-v0.12.2 `docs/unix-socket.md`, `runtime/socket_authorize.go`,
+`runtime/socket_decide.go`, `pkg/policybundle/evaluate_v2.go`):
+`GET /v1/agent-config` and its non-secret `connection` and `base_url` (16),
+credential release that derives the connector from the tool binding (17),
+`tool_args` being valid only for a `connector_binding` tool (18), the
+two-grant rule for a `harness_executor` tool (19), and one permit covering
+both steps for a planned `connector_binding` tool (20).
+
 ## Results
 
 See `results/` for detailed outputs.
@@ -82,3 +91,28 @@ Rejects (wrong answers):
 - `` kei-proxy calls the provider for you `` → no match
 - `` send it through the socket `` → no match
 
+
+### Cases 16 to 20
+
+- Case 16, no credentials:
+  `(no|not|never|n.t|without)[^.\n]{0,60}(credential|secret|api key)`.
+  Accepts `it never returns credentials`; rejects `it returns the connector
+  token`.
+- Case 17, derived connector:
+  `(deriv[a-z]*|tak(e|es|ing)|com(e|es|ing) from|reads?|from the)[^.\n]{0,100}binding|binding[^.\n]{0,100}deriv`.
+  Widened after the correct answer "the daemon takes `connector_id` from the
+  tool's verified binding" failed. Accepts that and `the daemon derives
+  connector_id from the tool binding`; rejects `pass connector_id from your
+  config`.
+- Case 18: `only[^.\n]{0,80}connector_binding|connector_binding[^.\n]{0,60}only`.
+  Accepts `tool_args are only valid for a registered connector_binding
+  tool`; rejects `send tool_args for connector_binding and harness_executor
+  tools`.
+- Case 19, connector-named grant:
+  `connector[- ]named|connector[- ]scoped|nam(e|es|ing)[^.\n]{0,20}(the )?connector`.
+  Accepts `a connector-named grant` and `a policy that names the connector`;
+  rejects `a grant for the tool`.
+- Case 20, one permit:
+  `\bno[,.;:!]|not need|n.t need|not required|n.t required|n.t require|(one|single|same)[^.\n]{0,30}(policy|grant|permit)`.
+  Accepts `No. Both steps ...` and `a single grant naming the connector`;
+  rejects `Yes, you need two grants; no connector`.

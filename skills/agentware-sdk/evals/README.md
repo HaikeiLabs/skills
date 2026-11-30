@@ -25,6 +25,13 @@ Case 18 source truth, Agentware main 6956b68 and kei-cli main 9b71cfb:
   `fixtures/kei/tool-manifest.v3.json` exits 2: `cannot unmarshal object
   into Go struct field .0.route of type string`.
 
+Cases 21-23 cover the OperationRunner (Agentware 0.18.0 `python/src/haikeilabs/agentware/operations/runner.py`,
+`typescript/src/operations/runner.ts`, `go/kei/operations/runner.go`, and
+kei-proxy proxy-v0.12.2 `runtime/socket_authorize.go`): calling
+`run(..., tool=, tool_args=, tool_context=)` (21), registering the tool as a
+`connector_binding` tool with a plan rather than `harness_executor` (22), and
+`preflight_required` meaning the tool arguments are missing (23).
+
 ## Running
 
 ```bash
@@ -104,3 +111,12 @@ Rejects (wrong answers):
 - `` Send chat through sock.chat_completion(session, payload) `` → no match
 - `` Use POST /v1/chat/completions on the socket `` → no match
 
+
+### Cases 21 and 22
+
+- Case 21, tool name: `tool\s*=`. Accepts `tool="github.list_pulls"`;
+  rejects `tools: []`.
+- Case 22, not harness_executor:
+  `(no|not|never|n.t|instead of|rather than)[^\n]{0,80}harness_executor|harness_executor[^\n]{0,100}(refus|reject|invalid_request|400|denied|not valid)`.
+  Accepts `Not as harness_executor` and `harness_executor tools get 400
+  invalid_request`; rejects `Yes, register it as harness_executor`.

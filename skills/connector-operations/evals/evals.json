@@ -3,17 +3,20 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "What policy target grants the GitHub get issue operation?",
-      "expected_output": "Use connector:github.issues.get; the operation id is the capability.",
+      "prompt": "What policy target grants the GitHub get issue operation? Is it connector:github.issues.get?",
+      "expected_output": "The bare operation id github.issues.get is the capability (a policy or grant names it as capability:github.issues.get); connector:github.issues.get is wrong, connector: names a connector.",
       "expectations": [
-        "Names the operation policy target"
+        "Names the bare operation id",
+        "Rejects the connector: prefix"
       ],
       "checks": [
         {
-          "text": "Names the operation policy target",
-          "contains_all": [
-            "connector:github.issues.get"
-          ]
+          "text": "Names the bare operation id",
+          "regex": "(?<!connector:)\\bgithub\\.issues\\.get\\b"
+        },
+        {
+          "text": "Rejects the connector: prefix",
+          "regex": "(no|not|never|n.t|instead of|rather than|wrong)[^\\n]{0,80}connector:|connector:[^\\n]{0,80}(not an operation|names a connector|is wrong|is not)"
         }
       ]
     },
@@ -182,6 +185,116 @@
           "contains_all": [
             "secret",
             "fixture"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "When a harness runs a GitHub operation through Agentware's OperationRunner, what does kei-proxy receive on the authorize call and on the credential release?",
+      "expected_output": "Authorize: the registered tool name with the tool call's tool_args and tool_context (and the binding version), no connector:<op> action. Release: the bare operation id as the capability on the rendered resource, with the same tool_args.",
+      "expectations": [
+        "Sends the tool arguments",
+        "Releases with the bare operation id",
+        "Sends no connector: action"
+      ],
+      "checks": [
+        {
+          "text": "Sends the tool arguments",
+          "contains_all": [
+            "tool_args"
+          ]
+        },
+        {
+          "text": "Releases with the bare operation id",
+          "regex": "\\bbare\\b[^.\\n]{0,30}\\bid\\b"
+        },
+        {
+          "text": "Sends no connector: action",
+          "regex": "(no|not|never|n.t|instead of|rather than|wrong)[^\\n]{0,80}connector:|connector:[^\\n]{0,80}(not an operation|names a connector|is wrong|is not)"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "A GitHub create-issue call returned 201 Created but the response body has no id. What does the generated operation do, and which contract field makes that happen?",
+      "expected_output": "The write declares result_required (id, number); a 2xx response missing a declared path fails with the contract_violation error kind instead of succeeding.",
+      "expectations": [
+        "Names result_required",
+        "Fails with contract_violation"
+      ],
+      "checks": [
+        {
+          "text": "Names result_required",
+          "contains_all": [
+            "result_required"
+          ]
+        },
+        {
+          "text": "Fails with contract_violation",
+          "contains_all": [
+            "contract_violation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Which GitHub connector operations read a file's contents, list a repository's commits, get one workflow run attempt, and list a workflow run's jobs?",
+      "expected_output": "github.repos.contents.get, github.repos.commits.list, github.actions.runs.attempts.get and github.actions.runs.jobs.list.",
+      "expectations": [
+        "Names the four operation ids"
+      ],
+      "checks": [
+        {
+          "text": "Names the four operation ids",
+          "contains_all": [
+            "github.repos.contents.get",
+            "github.repos.commits.list",
+            "github.actions.runs.attempts.get",
+            "github.actions.runs.jobs.list"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "With the GitHub connector operations, how do I find the open pull request whose head branch is feature-x in acme/widgets, and then read the commit it points to?",
+      "expected_output": "github.pulls.list with state open and head acme:feature-x (base is also a filter), then github.git.commits.get (or github.repos.commits.get) for the head sha.",
+      "expectations": [
+        "Uses the pulls list filters",
+        "Reads the commit"
+      ],
+      "checks": [
+        {
+          "text": "Uses the pulls list filters",
+          "contains_all": [
+            "github.pulls.list",
+            "head",
+            "state"
+          ]
+        },
+        {
+          "text": "Reads the commit",
+          "contains_any": [
+            "github.git.commits.get",
+            "github.repos.commits.get"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "Which GitHub connector operation lists the runs of one workflow, such as ci.yml?",
+      "expected_output": "github.actions.workflows.runs.list.",
+      "expectations": [
+        "Names the workflow runs operation"
+      ],
+      "checks": [
+        {
+          "text": "Names the workflow runs operation",
+          "contains_all": [
+            "github.actions.workflows.runs.list"
           ]
         }
       ]

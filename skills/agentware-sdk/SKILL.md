@@ -42,6 +42,7 @@ When writing responses about agentware:
 - When an answer connects a harness to kei-proxy, present `kei-proxy serve` plus the socket client as the primary path: sync the tool manifest first (`sync_tool_manifest` / `syncToolManifest` / `toolsync.Sync`; an empty manifest is refused), then build the client with the selector (`select_authorization_client` / `selectAuthorizationClient` / `runtimesocket.SelectAuthorizationClient`) and `KEI_RUNTIME_SOCKET_PATH`. The selector still chooses the deprecated `kei-proxy authorize` subprocess fallback when no socket path is configured; recommend the socket path for new integrations, and do not imply the deprecated path is equivalent.
 - When a configured socket is down, say it is a refusal (`proxy_unavailable`) and **never a fall back** to the CLI, and say the runtime token is **never logged**.
 - When an answer covers which model the agent uses, `model_config()`, or the socket's model or chat methods, **name the `kei-model-profiles` skill** for how the profile is assigned and resolved.
+- When an answer runs a connector operation through `OperationRunner`, pass the registered tool name and the model's arguments to `run` (`tool=`, `tool_args=`, `tool_context=`), and register the tool as a `connector_binding` tool with a plan, not a `harness_executor` tool. See "Connector operations: the OperationRunner" below.
 
 Agentware is an MCP-compatible middleware layer that sits between an LLM
 orchestrator and tool execution: calls routed through it can be evaluated and
@@ -1019,6 +1020,72 @@ or later. For current releases use the compatibility minimums above.
 The Go module is published through the Go module proxy; no separate registry
 login is needed.
 
+## Connector operations: the OperationRunner
+
+From Agentware 0.18.0, `OperationRunner` runs generated connector operations
+(the `kei-connector-contracts` packages) through kei-proxy: Python
+`haikeilabs.agentware.operations`, Go `kei/operations`, TypeScript
+`operations`. For one tool call it renders the operation's resource template
+from the request, authorizes on the kei-proxy socket, releases the session
+credential on an explicit allow, and calls the generated operation with the
+released token. Anything other than an explicit allow denies before any
+provider request (`OperationDeniedError` / `OperationDenied` with a reason
+code only, never a credential or provider payload).
+
+Pass the tool call through. The runner cannot derive `tool_args` from the
+request message, so give it the registered tool name and the model's
+arguments exactly as sent:
+
+```python
+from haikeilabs.agentware.operations import OperationRunner
+
+runner = OperationRunner(socket_client, session, connectors, audit=audit.append)
+pulls = await runner.run(
+    caller,                       # CallerContext
+    ops.OP_LIST_PULLS,            # generated op descriptor
+    pulls_pb2.ListPullsRequest(owner="acme", repository="widgets"),
+    tool="github.list_pulls",     # the registered connector_binding tool
+    tool_args=call.arguments,     # exactly what the model sent
+    tool_context={},              # the plan's context_schema
+)
+```
+
+TypeScript passes `{ tool, toolArgs, toolContext }` as the last argument of
+`runner.run(caller, op, request, opts)`; Go passes
+`operations.WithToolCall(tool, args, toolContext)` to `operations.Run`.
+
+What reaches kei-proxy:
+
+- **Authorize** sends the tool name, the rendered resource, the tool call's
+  `tool_args` and `tool_context`, and the binding's `binding_version` when
+  set. It sends no `connector:<op>` action: kei-proxy derives the operation
+  from the tool's registered plan. Without `tool_args` it denies
+  `preflight_required`; a stale binding denies `binding_stale`, so re-sync
+  the tool manifest.
+- **Credential release** names the bare operation id (`github.pulls.list`) as
+  the capability on the rendered resource and carries the same `tool_args`.
+  kei-proxy re-derives the plan before it releases anything.
+
+Register every runner-backed tool as a `connector_binding` tool with an
+operation plan (`args_schema`, `context_schema`, and the plan operations),
+not as a `harness_executor` tool. kei-proxy accepts `tool_args` only for a
+registered `connector_binding` tool and answers `400 invalid_request` for
+any other. With the plan in place, one permit covers both authorize and
+release: a permit for the tool, or an operation grant on the bare operation
+id (`capability:github.pulls.list`). See the `kei-proxy` skill for the grant
+rules.
+
+The connector map (`ConnectorConfig`, keyed by the contract connector prefix
+such as `github`) holds routing metadata only: the installed connector id,
+the connection name and kind, the base URL, and the generated operation
+bindings. No credential lives in it.
+
+The Python LangChain (`langchain_tool`) and Pydantic AI
+(`register_pydantic_ai_tool`) adapters build a framework tool over the
+runner. They call `run` with the tool name only and pass no `tool_args`, so
+for a planned `connector_binding` tool call `runner.run` yourself with the
+tool call's arguments.
+
 ## The control-plane and action-tool boundary
 
 Authoritative sources: `docs/tenant-proxy-reference.md` and
@@ -1085,6 +1152,8 @@ cd go && go test ./middleware/... -run ActionToolBoundary -v
 - **Do not pass authorize resources.** The harness sends only the tool name on
   `authorize`; the catalog resolves resource patterns from the registered scope.
   See `docs/kei-tool-manifest.md` and the protected tool calls section above.
+  The `OperationRunner` is the exception: it renders the operation's resource
+  template itself and sends that resource with the tool arguments.
 - **Do not expose connect or enrollment URLs outside a private channel.**
   Both are one-time claim links. Deliver them privately to the user and never
   log them, never cache an expired link.
