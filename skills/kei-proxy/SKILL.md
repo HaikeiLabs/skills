@@ -261,6 +261,15 @@ control-plane call.
 
 `GET /v1/model-config` is unchanged.
 
+From Agentware 0.19.0, the SDK reads this route for you: the socket client's
+`agent_config()` (TypeScript `agentConfig()`, Go `AgentConfig(ctx)`) returns
+it with any credential or secret-reference field removed, and
+`connector_config` builds the OperationRunner's connector config from it. A
+platform-built entry carries no connector ID, so the runner's credential
+release omits `connector` and kei-proxy derives it from the tool binding
+(below). That needs kei-proxy 0.12.2 or later; 0.12.1 has the route but not
+`connection` and `base_url`. See `agentware-sdk`.
+
 ## authorize: the one-shot CLI fallback
 
 > **Use this only where no daemon runs** (a one-shot job, a CI step, a bash

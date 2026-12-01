@@ -534,6 +534,36 @@
           ]
         }
       ]
+    },
+    {
+      "id": 21,
+      "prompt": "Does Agentware read kei-proxy's GET /v1/agent-config for me to build the OperationRunner's connectors? Which call does it, and is kei-proxy 0.12.1 enough?",
+      "expected_output": "Yes, from Agentware 0.19.0: connector_config (connectorConfig / operations.ConnectorConfigs) reads it through agent_config(). It needs kei-proxy 0.12.2 or later; 0.12.1 has the route but not connection and base_url.",
+      "expectations": [
+        "Names the SDK builder",
+        "Requires kei-proxy 0.12.2",
+        "Rules out 0.12.1"
+      ],
+      "checks": [
+        {
+          "text": "Names the SDK builder",
+          "contains_any": [
+            "connector_config",
+            "connectorConfig",
+            "ConnectorConfigs"
+          ]
+        },
+        {
+          "text": "Requires kei-proxy 0.12.2",
+          "contains_all": [
+            "0.12.2"
+          ]
+        },
+        {
+          "text": "Rules out 0.12.1",
+          "regex": "0\\.12\\.1[^\\n]{0,100}(not|no |n.t|without|lacks|missing|too old)|(not|no |n.t|never)[^\\n]{0,60}0\\.12\\.1"
+        }
+      ]
     }
   ]
 }

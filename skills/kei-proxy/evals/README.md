@@ -116,3 +116,16 @@ Rejects (wrong answers):
   `\bno[,.;:!]|not need|n.t need|not required|n.t required|n.t require|(one|single|same)[^.\n]{0,30}(policy|grant|permit)`.
   Accepts `No. Both steps ...` and `a single grant naming the connector`;
   rejects `Yes, you need two grants; no connector`.
+
+### Case 21: Agentware reads the agent config
+
+Source of truth: Agentware 0.19.0 `CHANGELOG.md` and
+`python/src/haikeilabs/agentware/operations/platform_config.py`. The case
+asks which SDK call reads `GET /v1/agent-config` and whether kei-proxy 0.12.1
+is enough (it is not: 0.12.2 is the first release with `connection` and
+`base_url`).
+
+Rules out 0.12.1:
+`0\.12\.1[^\n]{0,100}(not|no |n.t|without|lacks|missing|too old)|(not|no |n.t|never)[^\n]{0,60}0\.12\.1`.
+Accepts `0.12.1 is not enough`, `0.12.1 has the route but lacks connection`,
+and `no, not 0.12.1`; rejects `0.12.1 is enough` and `use 0.12.1 or later`.

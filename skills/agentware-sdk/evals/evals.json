@@ -671,7 +671,7 @@
         },
         {
           "text": "Rejects harness_executor",
-          "regex": "(no|not|never|n.t|instead of|rather than)[^\\n]{0,80}harness_executor|harness_executor[^\\n]{0,100}(refus|reject|invalid_request|400|denied|not valid)"
+          "regex": "(no|not|never|n.t|instead of|rather than)[^\\n]{0,80}harness_executor|harness_executor[^\\n]{0,100}(refus|reject|invalid_request|400|denied|not valid|is only for|only for tools)"
         }
       ]
     },
@@ -696,6 +696,57 @@
             "connector_binding",
             "plan"
           ]
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "prompt": "My Python harness runs GitHub operations through OperationRunner. How do I build its ConnectorConfig without putting a connector ID, connection or base URL in my own config?",
+      "expected_output": "From Agentware 0.19.0: await connector_config(socket_client, bindings), which reads GET /v1/agent-config through agent_config() and builds entries keyed by tool name, with connection and base_url from the platform and no connector ID; kei-proxy derives the connector at release. Needs kei-proxy 0.12.2+.",
+      "expectations": [
+        "Uses connector_config",
+        "Reads the agent config",
+        "Names no connector ID"
+      ],
+      "checks": [
+        {
+          "text": "Uses connector_config",
+          "contains_all": [
+            "connector_config"
+          ]
+        },
+        {
+          "text": "Reads the agent config",
+          "contains_any": [
+            "agent-config",
+            "agent_config"
+          ]
+        },
+        {
+          "text": "Names no connector ID",
+          "regex": "(no|not|never|n.t|without)[^.\\n]{0,60}connector[ _-]?id|connector_id[^.\\n]{0,40}(empty|\\\"\\\"|'')"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "prompt": "connector_config raised ConnectorsUnavailableError at startup. What does it mean and should the harness fall back to a hard-coded connector config?",
+      "expected_output": "kei-proxy could not say which connectors the agent has (older daemon 404, 503 agent_config_unavailable, unreachable, malformed): fail closed with reason connectors_unavailable; never fall back to a hard-coded config. Upgrade kei-proxy to 0.12.2+ or wait for a fresh bundle.",
+      "expectations": [
+        "Names the reason code",
+        "Fails closed instead of falling back"
+      ],
+      "checks": [
+        {
+          "text": "Names the reason code",
+          "contains_any": [
+            "connectors_unavailable",
+            "agent_config_unavailable"
+          ]
+        },
+        {
+          "text": "Fails closed instead of falling back",
+          "regex": "fail(s|ed|ing)?[ -]closed|(no|not|never|n.t|don.t|do not)[^.\\n]{0,60}(fall ?back|hard[- ]?cod)"
         }
       ]
     }

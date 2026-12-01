@@ -43,6 +43,7 @@ When writing responses about agentware:
 - When a configured socket is down, say it is a refusal (`proxy_unavailable`) and **never a fall back** to the CLI, and say the runtime token is **never logged**.
 - When an answer covers which model the agent uses, `model_config()`, or the socket's model or chat methods, **name the `kei-model-profiles` skill** for how the profile is assigned and resolved.
 - When an answer runs a connector operation through `OperationRunner`, pass the registered tool name and the model's arguments to `run` (`tool=`, `tool_args=`, `tool_context=`), and register the tool as a `connector_binding` tool with a plan, not a `harness_executor` tool. See "Connector operations: the OperationRunner" below.
+- When an answer builds the OperationRunner's connector config, build it from the platform with `connector_config` / `connectorConfig` / `operations.ConnectorConfigs` (from Agentware 0.19.0, kei-proxy 0.12.2 or later), which reads `GET /v1/agent-config`; never tell the user to copy a connector ID, connection, or base URL into the harness config, and fail closed on `connectors_unavailable`.
 
 Agentware is an MCP-compatible middleware layer that sits between an LLM
 orchestrator and tool execution: calls routed through it can be evaluated and
@@ -1075,16 +1076,65 @@ release: a permit for the tool, or an operation grant on the bare operation
 id (`capability:github.pulls.list`). See the `kei-proxy` skill for the grant
 rules.
 
-The connector map (`ConnectorConfig`, keyed by the contract connector prefix
-such as `github`) holds routing metadata only: the installed connector id,
-the connection name and kind, the base URL, and the generated operation
-bindings. No credential lives in it.
+The connector map (`ConnectorConfig`) holds routing metadata only: the
+installed connector id, the connection name and kind, the base URL, and the
+generated operation bindings. No credential lives in it. An entry is keyed
+by the registered tool name or by the contract connector prefix such as
+`github`; from Agentware 0.19.0 the runner looks an entry up by tool name
+first.
+
+### Connector config from the platform (from Agentware 0.19.0)
+
+Connectors are set up in the Kei console and bound to the agent there, so
+the harness learns them at startup, the way it learns its model profile.
+Don't copy a connector ID, connection, or base URL into the harness config.
+
+```python
+from haikeilabs.agentware.operations import ConnectorsUnavailableError, connector_config
+
+# Generated operation bindings per registered tool: operation id -> binding.
+bindings = {"github.list_pulls": {"github.pulls.list": OperationBinding(pulls_pb2.ListPullsRequest, ops.GithubQueries)}}
+try:
+    connectors = await connector_config(socket_client, bindings)  # reads GET /v1/agent-config
+except ConnectorsUnavailableError:
+    ...  # fail closed: no connector config, no protected connector calls
+runner = OperationRunner(socket_client, session, connectors)
+```
+
+- `connector_config(client, bindings)` (Python), `connectorConfig(client,
+  bindings)` (TypeScript) and `operations.ConnectorConfigs(ctx, client,
+  tools)` (Go) read kei-proxy's `GET /v1/agent-config` through the socket
+  client (`agent_config()`, `agentConfig()`, Go `AgentConfig(ctx)`). They
+  return one entry per bound tool, keyed by tool name. The connection name and
+  base URL come from the platform; the connection kind and header come from
+  the contracts `Connection` of that name. The tool's `binding_version` is
+  sent on authorize.
+- The entry carries no connector ID (Python and TypeScript: an empty
+  `connector_id`; Go: `ConnectorConfig.DeriveConnector`). The runner then
+  releases the credential without a `connector` object, sending the tool and
+  its `tool_args`, and kei-proxy derives the connector from the tool's
+  binding. Such a call needs the tool name and `tool_args`; without them the
+  runner denies `connector_not_named` before any request.
+- A tool is left out of the result when the platform doesn't bind it to this
+  agent, the installation names no connection yet, or the connection is not
+  one of the contract connector's. The runner then denies that tool
+  `connector_not_named`.
+- When kei-proxy can't say which connectors the agent has (a daemon older
+  than 0.12.0 answers 404, a daemon without a fresh bundle answers 503
+  `agent_config_unavailable`, or it is unreachable or answers malformed), the
+  builders fail closed with `ConnectorsUnavailableError` /
+  `ConnectorsUnavailable` and the reason code `connectors_unavailable`. Don't
+  fall back to a hard-coded connector config.
+- It needs kei-proxy 0.12.2 or later, the first release whose agent config
+  carries each connector's `connection` and `base_url` (not 0.12.1).
+- An explicit entry with a connector ID still works: the runner sends that
+  connector, and kei-proxy checks it against the tool's binding.
 
 The Python LangChain (`langchain_tool`) and Pydantic AI
 (`register_pydantic_ai_tool`) adapters build a framework tool over the
 runner. They call `run` with the tool name only and pass no `tool_args`, so
-for a planned `connector_binding` tool call `runner.run` yourself with the
-tool call's arguments.
+for a planned `connector_binding` tool, or any entry built from the platform,
+call `runner.run` yourself with the tool call's arguments.
 
 ## The control-plane and action-tool boundary
 

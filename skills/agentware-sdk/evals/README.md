@@ -117,6 +117,30 @@ Rejects (wrong answers):
 - Case 21, tool name: `tool\s*=`. Accepts `tool="github.list_pulls"`;
   rejects `tools: []`.
 - Case 22, not harness_executor:
-  `(no|not|never|n.t|instead of|rather than)[^\n]{0,80}harness_executor|harness_executor[^\n]{0,100}(refus|reject|invalid_request|400|denied|not valid)`.
-  Accepts `Not as harness_executor` and `harness_executor tools get 400
-  invalid_request`; rejects `Yes, register it as harness_executor`.
+  `(no|not|never|n.t|instead of|rather than)[^\n]{0,80}harness_executor|harness_executor[^\n]{0,100}(refus|reject|invalid_request|400|denied|not valid|is only for|only for tools)`.
+  Widened with `is only for|only for tools` after a correct answer ("No —
+  register it as a `connector_binding` tool ... `harness_executor` is only
+  for tools the harness executes itself") put the "No" more than 80
+  characters earlier. Accepts that answer, `Not as harness_executor` and
+  `harness_executor tools get 400 invalid_request`; rejects `Yes, register
+  it as harness_executor` and `harness_executor works for the runner`.
+
+### Cases 24 and 25: connector config from the platform
+
+Source of truth: Agentware 0.19.0
+`python/src/haikeilabs/agentware/operations/platform_config.py` and its
+`CHANGELOG.md` entry. Case 24 covers `connector_config` building the runner's
+connector config from `GET /v1/agent-config` with no connector ID; case 25
+covers failing closed with `connectors_unavailable` instead of falling back
+to a hard-coded config.
+
+- Case 24, no connector ID:
+  `(no|not|never|n.t|without)[^.\n]{0,60}connector[ _-]?id|connector_id[^.\n]{0,40}(empty|""|'')`.
+  Accepts `names no connector ID`, `connector_id is empty`, and `entries
+  keyed by tool with no connector_id`; rejects `set KEI_GITHUB_CONNECTOR_ID
+  in config` and `pass the connector ID`.
+- Case 25, fail closed:
+  `fail(s|ed|ing)?[ -]closed|(no|not|never|n.t|don.t|do not)[^.\n]{0,60}(fall ?back|hard[- ]?cod)`.
+  Accepts `it fails closed`, `fail-closed`, and `Do not fall back to a
+  hard-coded config`; rejects `Yes, fall back to your hard-coded config` and
+  `the call failed`.
