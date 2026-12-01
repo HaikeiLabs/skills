@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import path from 'node:path';
 
 export const DEFAULT_RUN_TIMEOUT_SECONDS = 600;
 
@@ -82,7 +83,10 @@ function positiveSeconds(value, label) {
 export function runCommand(cmd, args, { cwd, timeoutMs, env = {} }) {
   return new Promise((resolve) => {
     const started = Date.now();
-    const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'],
+    // PWD follows cwd: opencode resolves its project from PWD, so an inherited
+    // caller PWD would point the harness at the wrong project and skills.
+    const child = spawn(cmd, args, { cwd, env: { ...process.env, PWD: path.resolve(cwd ?? process.cwd()), ...env },
+      stdio: ['ignore', 'pipe', 'pipe'],
       detached: process.platform !== 'win32' });
     let stdout = '';
     let stderr = '';
