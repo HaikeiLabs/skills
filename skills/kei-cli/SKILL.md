@@ -617,7 +617,8 @@ display name; `--agent` takes an agent ID. Writes require an org admin.
   runtime is eligible, `create` fails before creating anything.
 - **Or reference a secret you wrote yourself** (HAI-1190 release):
   `--secret-name NAME [--secret-version V]` on `create` or `update` with
-  `--auth-type api_key`. The secret must be in a configured credential store
+  `--auth-type api_key`. `--secret-name` takes the secret's name, not the key
+  value; the CLI rejects a value that looks like an API key. The secret must be in a configured credential store
   (the organization's, or the workspace's override); the API composes the
   reference from that store and never adds `secret_name_prefix`. A key in
   another vault means configuring that vault as the workspace's override

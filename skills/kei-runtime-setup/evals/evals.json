@@ -302,41 +302,41 @@
     {
       "id": 10,
       "prompt": "Does the openwebui-kei container's supervisor run kei-proxy credential sync for us, or do we have to do something after changing a model-profile key?",
-      "expected_output": "Says no: the entrypoint starts bootstrap, serve and heartbeat but not credential sync. Run kei-proxy credential sync after each key change; each run claims one pending delivery, so repeat until claimed is false.",
+      "expected_output": "Yes, when the credential store is configured: images from HaikeiLabs/kei-openwebui#59 on run a background kei-proxy credential sync loop when KEI_CREDENTIAL_STORE_INSTALLATION_ID, KEI_CREDENTIAL_SYNC_KEY_ID and KEI_CREDENTIAL_SYNC_PRIVATE_KEY are all set, every KEI_CREDENTIAL_SYNC_INTERVAL seconds (default 60). An older image or a partial configuration has no loop: run kei-proxy credential sync externally after each key change; each run claims one pending delivery, so repeat until claimed is false.",
       "expectations": [
-        "The response says the supervisor does not run credential sync.",
-        "The response says to run kei-proxy credential sync.",
+        "The response says the image runs credential sync when the credential store variables are all set.",
+        "The response names KEI_CREDENTIAL_SYNC_INTERVAL or the 60-second default.",
+        "The response says older images need credential sync run externally.",
         "The response says each run claims one delivery."
       ],
       "checks": [
         {
-          "text": "The response says the supervisor does not run credential sync.",
-          "contains_any": [
-            "n't run",
-            "not run",
-            "**not** run",
-            "not credential sync",
-            "not `kei-proxy credential sync`",
-            "not start",
-            "not include",
-            "isn't run",
-            "is not run",
-            "run it yourself",
-            "run it manually",
-            "need to run",
-            "have to run",
-            "must run",
-            "no:",
-            "no,",
-            "no.",
-            "no —",
-            "**no**"
+          "text": "The response says the image runs credential sync when the credential store variables are all set.",
+          "contains_all": [
+            "KEI_CREDENTIAL_STORE_INSTALLATION_ID",
+            "KEI_CREDENTIAL_SYNC_KEY_ID",
+            "KEI_CREDENTIAL_SYNC_PRIVATE_KEY"
           ]
         },
         {
-          "text": "The response says to run kei-proxy credential sync.",
-          "contains_all": [
-            "credential sync"
+          "text": "The response names KEI_CREDENTIAL_SYNC_INTERVAL or the 60-second default.",
+          "contains_any": [
+            "KEI_CREDENTIAL_SYNC_INTERVAL",
+            "60 s",
+            "60s",
+            "60 seconds"
+          ]
+        },
+        {
+          "text": "The response says older images need credential sync run externally.",
+          "contains_any": [
+            "older image",
+            "older images",
+            "v0.4.2",
+            "before #59",
+            "without the loop",
+            "externally",
+            "yourself"
           ]
         },
         {

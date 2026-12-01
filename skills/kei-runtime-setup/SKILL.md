@@ -425,7 +425,9 @@ configure that vault as the workspace's override store first
 
 1. Write the provider key into that store yourself, with your own tooling.
    Kei never writes to your store on this path.
-2. Create the profile with the secret's **name** instead of the key:
+2. Create the profile with the secret's **name** instead of the key.
+   `--secret-name` takes the secret's name in the store, never the API key
+   value; the CLI rejects a value that looks like a key:
 
    ```sh
    kei model-profiles create --workspace WS --workspace-default \
@@ -508,11 +510,19 @@ ever sealed to this runtime.
   example IRSA or an instance role) or GCP Application Default Credentials
   (workload identity). Grant the same get + set, no delete.
 
-**5. Run sync after every key or secret change.** Supervisors don't run it for
-you yet. For example, the openwebui-kei image's entrypoint starts bootstrap,
-`serve` and heartbeat, but it does not run credential sync. openwebui-kei#59
-adds the loop below to that entrypoint (it logs the last 5 stderr lines of a
-failed run), and HAI-1191 tracks moving sync into `serve`.
+**5. Run sync after every key or secret change.** Most supervisors don't run
+it for you; HAI-1191 tracks moving sync into `serve`. The Open WebUI image
+(`openwebui-kei`) does, from HaikeiLabs/kei-openwebui#59 (merged 2026-11-30;
+not in v0.4.2 or earlier releases): when
+`KEI_CREDENTIAL_STORE_INSTALLATION_ID`, `KEI_CREDENTIAL_SYNC_KEY_ID` and
+`KEI_CREDENTIAL_SYNC_PRIVATE_KEY` are all set, its entrypoint runs a
+background `kei-proxy credential sync` loop beside `serve`. Each round drains
+pending deliveries until one is idle or fails, then sleeps
+`KEI_CREDENTIAL_SYNC_INTERVAL` seconds (default `60`). A failure is logged
+(with the last 5 stderr lines) and retried; it never stops the container.
+Only some of the three set logs a warning naming the missing ones and runs
+without the loop. An older image, or any other supervisor, needs sync run
+externally: the loop below, or a scheduled job.
 - Each run claims **one** pending delivery. Repeat until the output shows
   `"claimed": false`.
 - Run it with the same `KEI_RUNTIME_STATE_DIR` as `kei-proxy serve`.
@@ -780,7 +790,8 @@ kei connectors list --workspace WS           # the connector is active once its 
   format (base64 32-byte X25519), say bootstrap registers the key only when
   `KEI_CREDENTIAL_STORE_INSTALLATION_ID`, `KEI_CREDENTIAL_SYNC_KEY_ID` and
   `KEI_CREDENTIAL_SYNC_PRIVATE_KEY` are all set, and say sync must be run (one
-  delivery per run) because supervisors don't run it.
+  delivery per run): most supervisors don't run it, but a current
+  `openwebui-kei` image does when the credential store is configured.
 - Whenever an answer covers a deployed runtime using a model profile, YOU
   MUST say which path applies: for an **existing** profile, a runtime in the
   **same account** as the credential store needs only
@@ -791,12 +802,17 @@ kei connectors list --workspace WS           # the connector is active once its 
   and Kei stores only the reference). Say the harness calls **`kei-proxy model profile`** (or
   `GET /v1/model-config`) for the profile **assigned** to the runtime's agent,
   refreshes it, and **fails closed**; never hardcode the endpoint or key.
-- Whenever someone asks whether a supervisor or entrypoint (such as the
-  openwebui-kei image) runs credential sync, YOU MUST start the answer with
-  "No: it does not run credential sync", say to run `kei-proxy credential
-  sync` yourself after each key change (in a deployment, a background loop in
-  the entrypoint that drains until `"claimed": false`, then sleeps about 60
-  s), and say each run claims one pending delivery.
+- Whenever someone asks whether the `openwebui-kei` image's supervisor runs
+  credential sync, YOU MUST start the answer with "Yes, when the credential
+  store is configured": images from HaikeiLabs/kei-openwebui#59 on run a
+  background `kei-proxy credential sync` loop when
+  `KEI_CREDENTIAL_STORE_INSTALLATION_ID`, `KEI_CREDENTIAL_SYNC_KEY_ID` and
+  `KEI_CREDENTIAL_SYNC_PRIVATE_KEY` are all set, every
+  `KEI_CREDENTIAL_SYNC_INTERVAL` seconds (default 60). Say an older image
+  (v0.4.2 or earlier), or a partial configuration, has no loop, so run
+  `kei-proxy credential sync` externally after each key change, and say each
+  run claims one pending delivery. For any other supervisor or entrypoint,
+  say it does not run sync unless you add the loop yourself.
 - Whenever an answer covers Azure Key Vault or a managed identity for
   credential sync, YOU MUST say to set `AZURE_CLIENT_ID` for a user-assigned
   managed identity, to grant **get and set** on secrets, and to grant **no
