@@ -52,6 +52,12 @@ user, `runAsUser`, `runAsGroup`, `fsGroup` and mounted volumes' owner to
 4. `python -m kei_openwebui.boot --sync-tools`, the boot tool sync.
 5. `python -m kei_openwebui.boot` seeds the Kei functions.
 6. Open WebUI starts.
+7. With the credential store configured (below), a background
+   `kei-proxy credential sync` loop, from HaikeiLabs/kei-openwebui#59
+   (merged 2026-11-30; not in v0.4.2 or earlier). Each round drains pending
+   deliveries, then sleeps `KEI_CREDENTIAL_SYNC_INTERVAL`. A failed sync is
+   logged and retried; it never stops the container. Older images need sync
+   run externally (see `kei-runtime-setup`).
 
 The long-running processes live and die together. On a fresh database with no
 Open WebUI admin, Open WebUI starts and the functions are seeded once the first
@@ -70,6 +76,8 @@ admin signs up. Until then there is no model provider.
 | `KEI_PROXY_AUDIT` | recommended | Audit spool path; put it on a volume (gap K8) |
 | `KEI_PROXY_HEARTBEAT_INTERVAL` | no | Default `1m` |
 | `KEI_PROXY_READY_TIMEOUT` | no | Seconds to wait for `/readyz`, default `60` |
+| `KEI_CREDENTIAL_STORE_INSTALLATION_ID`, `KEI_CREDENTIAL_SYNC_KEY_ID`, `KEI_CREDENTIAL_SYNC_PRIVATE_KEY` | for credential sync | All three set: bootstrap registers the sync key and the supervisor runs the credential sync loop (images from kei-openwebui#59 on). The private key comes from the secret manager. Only some set: a warning names the missing ones and there is no loop |
+| `KEI_CREDENTIAL_SYNC_INTERVAL` | no | Seconds between sync rounds, default `60`; a positive whole number or the container refuses to start |
 
 Set by the image; don't override: `KEI_RUNTIME_STATE_DIR=/var/lib/kei-proxy`,
 `KEI_RUNTIME_SOCKET_PATH=/run/kei-proxy/runtime.sock`,
