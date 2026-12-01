@@ -193,3 +193,24 @@ test('timeouts count as benchmark errors with reason "timeout" and get a summary
   assert.equal(timeoutSummary(rows.slice(0, 1), 600), '1 run timed out after 600s');
   assert.equal(timeoutSummary(rows.slice(1, 2), 600), null);
 });
+
+test('the harness sees PWD set to its own working directory, not the caller\'s', async () => {
+  // opencode resolves its project from PWD. Inheriting the caller's PWD made
+  // a run started outside the scratch project miss the installed skill.
+  const cwd = mkdtempSync(path.join(os.tmpdir(), 'run-pwd-'));
+  try {
+    const script = 'process.stdout.write(String(process.env.PWD))';
+    const prev = process.env.PWD;
+    process.env.PWD = os.homedir();
+    let result;
+    try {
+      result = await runCommand(process.execPath, ['-e', script], { cwd, timeoutMs: 10_000 });
+    } finally {
+      if (prev === undefined) delete process.env.PWD; else process.env.PWD = prev;
+    }
+    assert.equal(result.code, 0);
+    assert.equal(result.stdout, cwd);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
