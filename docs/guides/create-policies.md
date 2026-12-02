@@ -82,24 +82,20 @@ and connectors. Pick **Who** and **What**, then set **Effect**. **Priority**
 is under **Advanced**. For a connector-wide grant, choose a connection and
 check **All tools on this connector**.
 
-**CLI.** `kei policy create` creates a policy. `--group` names who the policy
-applies to. These two policies apply to the built-in autogroups, which
-always exist, so there is no group to create first:
+**CLI.** `kei policy create` adds a policy, and `--group` names who it
+applies to:
 
 ```sh
-kei policy create --group autogroup:admin \
-  --deny "shell:git push --force" --workspace <workspace>
-
 kei policy create --group autogroup:member \
   --allow "shell:git" --workspace <workspace>
 ```
 
 `autogroup:member` is everyone in the workspace. `autogroup:admin` is org
-owners and admins, and workspace admins. Kei computes both from roles. You
-never create them, and you never add people to them. `--group` also takes
-any other group in the workspace, such as `group:release-eng`. The CLI sets
-no priority — set it in the console (**Advanced**); at equal priority,
-`deny` wins.
+owners and admins, and workspace admins. Both are built in: Kei computes
+them from roles, and nobody creates them or adds people to them. `--group`
+also takes any other group in the workspace, such as `group:release-eng`.
+The CLI sets no priority — set it in the console (**Advanced**); at equal
+priority, `deny` wins.
 
 `kei policies import --from claude` (or `codex`, `opencode`) reads a
 harness's existing allow list. By default it only prints the policies it
