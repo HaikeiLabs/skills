@@ -13,7 +13,7 @@ first policy yourself, in the console or with the `kei` CLI.
 
 | Field | What it holds | Example |
 | --- | --- | --- |
-| `src` | Who the policy applies to | `group:admins`, `user:<id>`, `agent:<id>`, `*` |
+| `src` | Who the policy applies to | `autogroup:admin`, `group:<name>`, `user:<id>`, `agent:<id>`, `*` |
 | `dst` | What it matches | `shell:git push --force`, `tool:search_wiki` |
 | `effect` | `permit` or `deny` | `deny` |
 | `priority` | An integer. A higher number decides first | `100` |
@@ -82,20 +82,20 @@ and connectors. Pick **Who** and **What**, then set **Effect**. **Priority**
 is under **Advanced**. For a connector-wide grant, choose a connection and
 check **All tools on this connector**.
 
-**CLI.**
+**CLI.** `kei policy create` adds a policy, and `--group` names who it
+applies to:
 
 ```sh
-kei policy create --group group:admins \
-  --deny "shell:git push --force" --workspace <workspace>
-
 kei policy create --group autogroup:member \
   --allow "shell:git" --workspace <workspace>
 ```
 
-Policies apply to groups: `--group` takes a group such as `group:admins` or
-the autogroups `autogroup:member` / `autogroup:admin`. The CLI sets no
-priority — set it in the console (**Advanced**); at equal priority, `deny`
-wins.
+`autogroup:member` is everyone in the workspace. `autogroup:admin` is org
+owners and admins, and workspace admins. Both are built in: Kei computes
+them from roles, and nobody creates them or adds people to them. `--group`
+also takes any other group in the workspace, such as `group:release-eng`.
+The CLI sets no priority — set it in the console (**Advanced**); at equal
+priority, `deny` wins.
 
 `kei policies import --from claude` (or `codex`, `opencode`) reads a
 harness's existing allow list. By default it only prints the policies it
@@ -116,9 +116,9 @@ Which sources render:
 
 - A `*` source renders on every harness.
 - A `harness:` source renders on the harness it names.
-- A `user:`, `email:` or `group:` source renders only when it names the
-  bundle's **subject**. The subject is the person who owns the runtime
-  installation: their user ID, email and groups. Current
+- A `user:`, `email:`, `group:` or `autogroup:` source renders only when it
+  names the bundle's **subject**. The subject is the person who owns the
+  runtime installation: their user ID, email, groups and autogroups. Current
   (`kei.policy-bundle/v2`) bundles carry it. The older v1 bundles do not, so
   on v1 none of these sources render, and sync prints a line saying so.
 
@@ -126,12 +126,12 @@ Which sources render:
 
 | Priority | Source | Destination | Effect |
 | ---: | --- | --- | --- |
-| 100 | `group:admins` | `shell:git push --force` | deny |
+| 100 | `autogroup:admin` | `shell:git push --force` | deny |
 | 10 | `*` | `shell:git` | permit |
 
 The deny cannot render when the bundle is v1, when it is v2 without a
-subject, or when the subject is not in `admins`. In all three cases sync
-skips the deny. Rendering the permit on its own would let
+subject, or when the subject does not hold `autogroup:admin`. In all three
+cases sync skips the deny. Rendering the permit on its own would let
 `git push --force` run without asking, which is more than the policies grant.
 So sync **withholds the permit** too, prints one line for each withheld
 permit, and leaves the harness to ask. **A skipped deny never becomes an
@@ -186,11 +186,11 @@ After the sync, `permissions` in `~/.claude/settings.json` is unchanged:
 
 What you see: there is no `git` entry, so Claude Code **asks** before it runs
 `git push --force`, and before every other `git` command. A v2 bundle whose
-subject is not in `admins` gives the same result and prints the same
-`not rendered` line.
+subject does not hold `autogroup:admin` gives the same result and prints the
+same `not rendered` line.
 
-**v2 bundle whose subject is in `admins`:** sync prints no `not rendered`
-line, and both policies render:
+**v2 bundle whose subject holds `autogroup:admin`:** sync prints no
+`not rendered` line, and both policies render:
 
 ```text
 $ kei harness sync --harness claude_code --dry-run
