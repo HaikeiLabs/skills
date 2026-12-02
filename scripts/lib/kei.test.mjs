@@ -6,14 +6,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { resolveKeiModel, currentModelKey } from './kei.mjs';
+import { resolveKeiModel } from './kei.mjs';
 
 // A fake `kei-proxy serve` on a real Unix socket: GET /v1/model-profiles and
 // GET /v1/model-config, behind the runtime token, as serve.go answers them.
 const TOKEN = 'kei-runtime-token-do-not-print';
 const CREDENTIAL = 'provider-key-do-not-print';
-// What an old daemon still returns in GET /v1/model-config (deprecated).
-const LISTING_KEY = 'listing-key-do-not-print';
 const GEMINI = '11111111-1111-4111-8111-111111111111';
 const BEDROCK_A = '22222222-2222-4222-8222-222222222222';
 const BEDROCK_B = '33333333-3333-4333-8333-333333333333';
@@ -28,12 +26,6 @@ let requests = [];
 let modelRequests = [];
 let override = null;
 let configs;
-// POST /v1/credentials:release behaviour: 'allow', 'deny', 'route-missing' (404,
-// a daemon without the route) or 'old-daemon' (400: the route exists but does
-// not know the model target, as kei-proxy before model release answers).
-let release;
-let releaseBodies = [];
-let releaseExpiresAt;
 
 const profileList = () => [
   { profile_id: GEMINI, display_name: 'gemini-flash', default_model: 'gemini-flash', status: 'active' },
@@ -54,23 +46,6 @@ before(async () => {
     requests.push({ path: url.pathname, query: Object.fromEntries(url.searchParams), authorization: req.headers.authorization });
     if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: { code: 'invalid_runtime_token' } });
     if (override) return send(res, ...override);
-    if (req.method === 'POST' && url.pathname === '/v1/credentials:release') {
-      let raw = '';
-      req.setEncoding('utf8').on('data', (c) => { raw += c; });
-      req.on('end', () => {
-        const body = JSON.parse(raw);
-        releaseBodies.push(body);
-        if (release === 'route-missing') return send(res, 404, { error: { code: 'not_found' } });
-        if (release === 'old-daemon') return send(res, 400, { error: { code: 'invalid_request' } });
-        if (release === 'deny') return send(res, 200, { schema: 'kei.credential-release-response/v1', decision: 'deny', reason_code: 'model_not_assigned', reason: 'not assigned' });
-        const id = body.model?.profile_id;
-        const keyless = configs[id]?.credential === '';
-        return send(res, 200, { schema: 'kei.credential-release-response/v1', decision: 'allow',
-          credential: { kind: 'model_api_key', profile_id: id, auth_type: keyless ? 'none' : 'api_key',
-            access_token: keyless ? '' : CREDENTIAL, expires_at: releaseExpiresAt } });
-      });
-      return undefined;
-    }
     if (url.pathname === '/v1/model-profiles') return send(res, 200, { model_profiles: profileList() });
     if (url.pathname === '/v1/model-config') return send(res, 200, configs[url.searchParams.get('profile_id')] ?? { status: 'no_profile' });
     return send(res, 404, { error: { code: 'not_found' } });
@@ -98,82 +73,37 @@ beforeEach(() => {
   requests = [];
   modelRequests = [];
   override = null;
-  release = 'allow';
-  releaseBodies = [];
-  releaseExpiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
   configs = {
-    [GEMINI]: { model: 'gemini-flash', endpoint: `${modelsUrl}/`, credential: LISTING_KEY, is_default: true },
-    [BEDROCK_A]: { model: 'qwen.a', endpoint: modelsUrl, credential: LISTING_KEY, is_default: false },
+    [GEMINI]: { model: 'gemini-flash', endpoint: `${modelsUrl}/`, credential: CREDENTIAL, is_default: true },
+    [BEDROCK_A]: { model: 'qwen.a', endpoint: modelsUrl, credential: CREDENTIAL, is_default: false },
   };
 });
 
 const env = () => ({ KEI_RUNTIME_SOCKET_PATH: socketPath, KEI_RUNTIME_TOKEN: TOKEN });
 
-test('the key comes from POST /v1/credentials:release, never from the model-config listing', async () => {
+test('a display name is looked up, then its model config is read with the runtime token', async () => {
   const resolved = await resolveKeiModel({ selector: 'gemini-flash', env: env() });
   assert.equal(resolved.endpoint, modelsUrl);
   assert.equal(resolved.model, 'gemini-flash');
   assert.equal(resolved.profileId, GEMINI);
   assert.equal(resolved.credential, CREDENTIAL);
-  assert.equal(resolved.credentialSource, 'release');
-  assert.equal(resolved.expiresAt, releaseExpiresAt);
-  assert.deepEqual(requests.map((r) => r.path), ['/v1/model-profiles', '/v1/model-config', '/v1/credentials:release']);
+  assert.deepEqual(requests.map((r) => r.path), ['/v1/model-profiles', '/v1/model-config']);
   assert.deepEqual(requests[1].query, { profile_id: GEMINI });
   assert.ok(requests.every((r) => r.authorization === `Bearer ${TOKEN}`));
-  assert.deepEqual(releaseBodies, [{ schema: 'kei.credential-release-request/v1', model: { profile_id: GEMINI },
-    resource: `model:${GEMINI}`, caller: { harness: 'skills-evals', origin: 'automation', session_ref: 'eval-run' } }]);
-});
-
-test('a release deny fails closed and never falls back to the listing key', async () => {
-  release = 'deny';
-  await assert.rejects(resolveKeiModel({ selector: GEMINI, env: env() }),
-    (err) => err.message.includes('denied') && err.message.includes('model_not_assigned') && !err.message.includes(LISTING_KEY));
-});
-
-test('only a missing release route (404) falls back to the deprecated model-config key', async () => {
-  release = 'route-missing';
-  const resolved = await resolveKeiModel({ selector: GEMINI, env: env() });
-  assert.equal(resolved.credential, LISTING_KEY);
-  assert.equal(resolved.credentialSource, 'model-config');
-  assert.equal(resolved.expiresAt, undefined);
-});
-
-test('a daemon that has the route but not the model target (400) fails closed: no fallback', async () => {
-  release = 'old-daemon';
-  await assert.rejects(resolveKeiModel({ selector: GEMINI, env: env() }),
-    (err) => err.message.includes('400') && err.message.includes('invalid_request') && err.message.includes('kei-proxy'));
-});
-
-test('the key is released again once expires_at has passed', async () => {
-  releaseExpiresAt = new Date(Date.now() - 1000).toISOString();
-  const resolved = await resolveKeiModel({ selector: GEMINI, env: env() });
-  releaseExpiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
-  assert.equal(await currentModelKey(resolved, { env: env() }), CREDENTIAL);
-  assert.equal(releaseBodies.length, 2);
-  assert.equal(resolved.expiresAt, releaseExpiresAt);
-  // Not expired: no new release.
-  await currentModelKey(resolved, { env: env() });
-  assert.equal(releaseBodies.length, 2);
-  // A re-release deny stops the run.
-  resolved.expiresAt = new Date(Date.now() - 1000).toISOString();
-  release = 'deny';
-  await assert.rejects(currentModelKey(resolved, { env: env() }), /model_not_assigned/);
 });
 
 test('the credential never serializes', async () => {
   const resolved = await resolveKeiModel({ selector: GEMINI, env: env() });
   assert.ok(!JSON.stringify(resolved).includes(CREDENTIAL));
-  assert.ok(!JSON.stringify(resolved).includes(LISTING_KEY));
   assert.ok(!Object.keys(resolved).includes('credential'));
 });
 
 test('a profile id skips the list; an agent id scopes both requests', async () => {
   await resolveKeiModel({ selector: BEDROCK_A, agentId: AGENT, env: env() });
-  assert.deepEqual(requests.map((r) => [r.path, r.query]), [['/v1/model-config', { profile_id: BEDROCK_A, agent_id: AGENT }],
-    ['/v1/credentials:release', {}]]);
+  assert.deepEqual(requests.map((r) => [r.path, r.query]), [['/v1/model-config', { profile_id: BEDROCK_A, agent_id: AGENT }]]);
   requests = [];
   await resolveKeiModel({ selector: 'gemini-flash', agentId: AGENT, env: env() });
-  assert.deepEqual(requests.map((r) => r.query), [{ agent_id: AGENT }, { profile_id: GEMINI, agent_id: AGENT }, {}]);
+  assert.deepEqual(requests.map((r) => r.query), [{ agent_id: AGENT }, { profile_id: GEMINI, agent_id: AGENT }]);
 });
 
 test('two assigned profiles with one name need the profile id', async () => {
@@ -209,11 +139,9 @@ test('missing settings, a wrong token and a down daemon fail closed', async () =
     /unreachable/);
 });
 
-test('an auth_type none profile is released with an empty key', async () => {
+test('an auth_type none profile has no credential', async () => {
   configs[GEMINI] = { model: 'qwen3.8-27b', endpoint: modelsUrl, credential: '', is_default: false };
-  const resolved = await resolveKeiModel({ selector: GEMINI, env: env() });
-  assert.equal(resolved.credential, '');
-  assert.equal(resolved.credentialSource, 'release');
+  assert.equal((await resolveKeiModel({ selector: GEMINI, env: env() })).credential, '');
 });
 
 test('the runner resolves a Kei profile, preflights it with the key, and keeps the key out of env, outputs and logs', async () => {
@@ -274,11 +202,8 @@ process.stderr.write('debug key=' + JSON.parse(fs.readFileSync(file, 'utf8')).pr
     const written = (function walk(p) {
       return statSync(p).isDirectory() ? readdirSync(p).map((n) => walk(path.join(p, n))).join('') : readFileSync(p, 'utf8');
     })(out);
-    assert.match(result.stderr, /model credential: released via POST \/v1\/credentials:release/);
-    assert.equal(releaseBodies.length, 1);
     for (const text of [result.stdout, result.stderr, written]) {
       assert.ok(!text.includes(CREDENTIAL), 'no provider key in logs or outputs');
-      assert.ok(!text.includes(LISTING_KEY), 'no listing key in logs or outputs');
       assert.ok(!text.includes(TOKEN), 'no runtime token in logs or outputs');
     }
     assert.ok(written.includes('fake answer'));
