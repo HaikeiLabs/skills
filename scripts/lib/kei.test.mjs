@@ -6,12 +6,28 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { resolveKeiModel } from './kei.mjs';
+import { currentModelKey, loadModelCredentialReader, resolveKeiModel } from './kei.mjs';
 
 // A fake `kei-proxy serve` on a real Unix socket: GET /v1/model-profiles and
 // GET /v1/model-config, behind the runtime token, as serve.go answers them.
 const TOKEN = 'kei-runtime-token-do-not-print';
 const CREDENTIAL = 'provider-key-do-not-print';
+// The key behind a secret reference (the listing's credential is a different value).
+const REF_KEY = 'reference-key-do-not-print';
+const SECRET_REF = 'aws-secrets-manager://us-east-1/kei/model-profiles/ref-marker';
+
+// Stands in for the agentware resolveModelCredential: no cloud call.
+function fakeReader(calls, error = null) {
+  return async (ref) => {
+    calls.push(ref);
+    if (error) throw error;
+    return REF_KEY;
+  };
+}
+
+function withReference(fields = {}) {
+  Object.assign(configs[GEMINI], { auth_type: 'api_key', credential_source: 'delivered', secret_ref: SECRET_REF }, fields);
+}
 const GEMINI = '11111111-1111-4111-8111-111111111111';
 const BEDROCK_A = '22222222-2222-4222-8222-222222222222';
 const BEDROCK_B = '33333333-3333-4333-8333-333333333333';
@@ -142,6 +158,66 @@ test('missing settings, a wrong token and a down daemon fail closed', async () =
 test('an auth_type none profile has no credential', async () => {
   configs[GEMINI] = { model: 'qwen3.8-27b', endpoint: modelsUrl, credential: '', is_default: false };
   assert.equal((await resolveKeiModel({ selector: GEMINI, env: env() })).credential, '');
+});
+
+test('a secret reference is read with the harness identity, even while the listing still has the key', async () => {
+  withReference();
+  const calls = [];
+  const resolved = await resolveKeiModel({ selector: GEMINI, env: env(), readSecret: fakeReader(calls) });
+  assert.equal(resolved.credential, REF_KEY);
+  assert.equal(resolved.credentialSource, 'reference');
+  assert.equal(resolved.backend, 'aws-secrets-manager');
+  assert.deepEqual(calls, [SECRET_REF]);
+  assert.ok(!JSON.stringify(resolved).includes('ref-marker'));
+  assert.ok(resolved.seenKeys.has(REF_KEY) && resolved.secretRef === SECRET_REF);
+});
+
+test('a listing without a reference uses its key', async () => {
+  const calls = [];
+  const resolved = await resolveKeiModel({ selector: GEMINI, env: env(), readSecret: fakeReader(calls) });
+  assert.equal(resolved.credential, CREDENTIAL);
+  assert.equal(resolved.credentialSource, 'listing');
+  assert.deepEqual(calls, []);
+});
+
+test('auth_type none reads nothing', async () => {
+  withReference({ auth_type: 'none', credential_source: '', secret_ref: '', credential: '' });
+  const calls = [];
+  const resolved = await resolveKeiModel({ selector: GEMINI, env: env(), readSecret: fakeReader(calls) });
+  assert.equal(resolved.credential, '');
+  assert.equal(resolved.credentialSource, '');
+  assert.deepEqual(calls, []);
+});
+
+test('an api_key profile with neither a reference nor a key fails closed', async () => {
+  withReference({ secret_ref: '', credential: '' });
+  await assert.rejects(resolveKeiModel({ selector: GEMINI, env: env(), readSecret: fakeReader([]) }), /model_secret_ref_missing/);
+});
+
+test('a reference that cannot be read fails closed, with no fallback to the listing key', async () => {
+  withReference();
+  const denied = Object.assign(new Error('secret_access_denied: aws-secrets-manager refused the read'), { code: 'secret_access_denied' });
+  await assert.rejects(resolveKeiModel({ selector: GEMINI, env: env(), readSecret: fakeReader([], denied) }),
+    (err) => err.message.includes('secret_access_denied') && !err.message.includes('ref-marker') && !err.message.includes(CREDENTIAL));
+});
+
+test('the key is read again after fifteen minutes; a failed re-read stops the run', async () => {
+  withReference();
+  const calls = [];
+  const resolved = await resolveKeiModel({ selector: GEMINI, env: env(), readSecret: fakeReader(calls) });
+  await currentModelKey(resolved);
+  assert.equal(calls.length, 1);
+  assert.equal(await currentModelKey(resolved, { now: resolved.readAt + 15 * 60_000 }), REF_KEY);
+  assert.equal(calls.length, 2);
+  resolved.readSecret = fakeReader(calls, new Error('secret_not_found: gone'));
+  await assert.rejects(currentModelKey(resolved, { now: resolved.readAt + 15 * 60_000 }), /secret_not_found/);
+});
+
+test('without the agentware package, reading by reference names what to install', async () => {
+  const reader = await loadModelCredentialReader(async () => {
+    throw Object.assign(new Error("Cannot find package '@haikeilabs/agentware'"), { code: 'ERR_MODULE_NOT_FOUND' });
+  });
+  await assert.rejects(reader(SECRET_REF), (err) => err.message.includes('@haikeilabs/agentware') && !err.message.includes('ref-marker'));
 });
 
 test('the runner resolves a Kei profile, preflights it with the key, and keeps the key out of env, outputs and logs', async () => {
