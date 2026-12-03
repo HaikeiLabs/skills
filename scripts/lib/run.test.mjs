@@ -23,15 +23,32 @@ test('both shipped profiles set an 1800 s run timeout, a fixed seed and thinking
   assert.equal(parseModelProfile(profiles, 'no-such-profile'), null);
 });
 
-test('the agent-evals gate runs exactly the shipped profiles', () => {
+test('the agent-evals gate runs exactly the shipped Kei profiles', () => {
   const workflow = readFileSync(path.join(ROOT, '.github/workflows/agent-evals.yaml'), 'utf8');
   const line = workflow.match(/^  EVAL_PROFILES: (.+)$/m)?.[1];
   assert.ok(line, 'agent-evals.yaml sets EVAL_PROFILES');
   // YAML single quotes around the flow sequence.
   const gate = JSON.parse(line.replace(/^'|'$/g, '')).sort();
-  const shipped = [...profiles.matchAll(/^  ([a-z0-9][a-z0-9._-]*):\s*$/gm)].map((m) => m[1]).sort();
-  assert.ok(shipped.length >= 1, 'model-profiles.yaml ships at least one profile');
+  // CI runs every backend: kei profile, as the Kei agent of the runner's
+  // kei-proxy; the native profiles stay for local runs.
+  const shipped = [...profiles.matchAll(/^  ([a-z0-9][a-z0-9._-]*):\s*$/gm)].map((m) => m[1])
+    .filter((name) => parseModelProfile(profiles, name)?.backend === 'kei').sort();
+  assert.ok(shipped.length >= 1, 'model-profiles.yaml ships at least one Kei profile');
   assert.deepEqual(gate, shipped);
+});
+
+test('the Kei CI profiles name their Kei profile by model and fix sampling, seed and run timeout', () => {
+  const got = Object.fromEntries(['kei-gemini-flash', 'kei-bedrock-qwen3-coder', 'kei-glm-5.3-flash', 'kei-qwen3.8-27b']
+    .map((name) => {
+      const p = parseModelProfile(profiles, name);
+      return [name, [p.backend, p.keiModelProfile, p.runTimeoutSeconds, p.temperature, p.topP, p.topK, p.seed, p.thinking]];
+    }));
+  assert.deepEqual(got, {
+    'kei-gemini-flash': ['kei', 'gemini-flash', 1800, 0, undefined, undefined, 42, undefined],
+    'kei-bedrock-qwen3-coder': ['kei', 'qwen3-coder-480b', 1800, 0, undefined, undefined, 42, undefined],
+    'kei-glm-5.3-flash': ['kei', 'glm-5.3-flash', 1800, 0, undefined, undefined, 42, true],
+    'kei-qwen3.8-27b': ['kei', 'qwen3.8-27b', 1800, 0.6, 0.95, 20, 42, true],
+  });
 });
 
 test('parses profile fields in any order and stops at the next profile', () => {
