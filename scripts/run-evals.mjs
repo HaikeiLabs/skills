@@ -73,7 +73,7 @@ import { gradeChecks, hasChecks, MISSING_CHECKS, missingChecksSummary } from './
 import { makeBenchmark, belowThreshold } from './lib/benchmark.mjs';
 import { resolveSkillsDir } from './lib/paths.mjs';
 import { HARNESSES } from './lib/harnesses.mjs';
-import { resolveKeiModel } from './lib/kei.mjs';
+import { currentModelKey, resolveKeiModel } from './lib/kei.mjs';
 import { stageSkill } from './lib/stage.mjs';
 import { noAnswer, parseModelProfile, resolveRunTimeoutSeconds, runCommand, runError, timeoutSummary, timingRecord } from './lib/run.mjs';
 
@@ -148,6 +148,8 @@ async function answer(skill, prompt, withSkill, opts, runDir) {
   const cwd = scratchProject(skill, path.join(opts.skillsDir, skill), withSkill, opts.harness);
   const outFile = path.join(cwd, 'last-message.md');
   const [cmd, args] = HARNESSES[opts.harness].command(prompt, opts.model, cwd, outFile, { ...opts, skill });
+  // A key read by reference is read again when due; a failed re-read throws.
+  await opts.modelEndpoint?.refresh?.();
   // Private files a harness env writes (a keyed model config); removed after the run.
   const cleanup = [];
   let res;
@@ -188,8 +190,11 @@ async function answer(skill, prompt, withSkill, opts, runDir) {
 // A harness that echoes the provider key (an error dump, a debug line) must
 // not carry it into response.md, stderr.txt or the log.
 function scrubKey(text, opts) {
-  const key = opts.modelEndpoint?.apiKey;
-  return key && typeof text === 'string' ? text.split(key).join('[redacted]') : text;
+  if (typeof text !== 'string' || !opts.modelEndpoint) return text;
+  const secrets = new Set([opts.modelEndpoint.apiKey, ...(opts.modelEndpoint.secrets ?? [])].filter(Boolean));
+  let out = text;
+  for (const secret of secrets) out = out.split(secret).join('[redacted]');
+  return out;
 }
 
 // Every check fails on a run with no answer (a not_contains check would
@@ -307,10 +312,20 @@ async function main() {
     // it never serializes with opts).
     const resolved = await resolveKeiModel({ ...opts.kei });
     opts.model = `eval/${resolved.model}`;
-    Object.defineProperty(opts, 'modelEndpoint', {
-      value: { baseURL: resolved.endpoint, apiKey: resolved.credential }, enumerable: false,
+    const endpoint = { baseURL: resolved.endpoint };
+    Object.defineProperties(endpoint, {
+      apiKey: { get: () => resolved.credential, enumerable: false },
+      // Every key the run has held and the reference, for scrubbing outputs.
+      secrets: { get: () => [...resolved.seenKeys, resolved.secretRef].filter(Boolean), enumerable: false },
+      refresh: { value: () => currentModelKey(resolved), enumerable: false },
     });
+    Object.defineProperty(opts, 'modelEndpoint', { value: endpoint, enumerable: false });
     process.stderr.write(`model profile ${opts.modelProfile}: Kei model profile ${resolved.profileId}, model ${resolved.model}\n`);
+    if (resolved.credentialSource === 'reference') {
+      process.stderr.write(`model credential: read by reference (${resolved.backend})\n`);
+    } else if (resolved.credentialSource === 'listing') {
+      process.stderr.write('model credential: from the GET /v1/model-config listing (this kei-proxy does not return secret_ref yet; deprecated)\n');
+    }
     if (opts.preflight) {
       await preflightModel({ model: opts.model, baseUrl: resolved.endpoint, apiKey: resolved.credential,
         label: `Kei model profile '${opts.kei.selector}'` });

@@ -219,13 +219,25 @@ profile instead of an environment variable:
     run_timeout_seconds: 1800
 ```
 
-The runner then resolves the model, endpoint and provider key once, from
-`kei-proxy serve` over its owner-only Unix socket, and runs as that runtime's
-Kei agent, the same contract as agentware's evals. It needs
-`KEI_RUNTIME_SOCKET_PATH` (no default is guessed) and `KEI_RUNTIME_TOKEN` in
-the environment. The key is written only to a 0600 opencode config file in a
+The runner then resolves the model and endpoint from `kei-proxy serve` over
+its owner-only Unix socket, and runs as that runtime's Kei agent, the same
+contract as agentware's evals. It needs `KEI_RUNTIME_SOCKET_PATH` (no default
+is guessed) and `KEI_RUNTIME_TOKEN` in the environment.
+
+The provider key is read **by reference**. The model config names where the
+key is stored (`secret_ref`), and the runner reads it with its own cloud
+identity through agentware's `resolveModelCredential`, reading it again every
+15 minutes. That needs `@haikeilabs/agentware` (a release with
+`resolveModelCredential`) and the store's SDK installed, for example
+`npm install --no-save @haikeilabs/agentware @aws-sdk/client-secrets-manager`.
+A kei-proxy that does not return `secret_ref` yet puts the key itself in the
+listing; only then is that key used. A reference that cannot be read blocks
+the run, with no fallback to the listing's key. The log names the path used,
+never the key or the reference.
+
+The key is written only to a 0600 opencode config file in a
 private temp directory outside the eval project, removed after each run. It is
-scrubbed from every saved response and stderr and never printed. An unknown
+scrubbed, with the reference, from every saved response and stderr and never printed. An unknown
 name, two assigned profiles with the same name (use the id), a revoked
 profile or a down daemon block the run (exit 2). A profile with a key runs
 only with `--harness opencode`, because pi's read tool could open its key
