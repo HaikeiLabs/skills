@@ -107,3 +107,8 @@ test('runner preflights profiles and --no-preflight skips it with a fake harness
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('preflight can name the endpoint by a label instead of its URL', async () => {
+  await assert.rejects(preflightModel({ model: 'eval/missing', baseUrl, label: "Kei model profile 'x'" }),
+    (err) => err.message.includes("GET Kei model profile 'x' /models") && !err.message.includes(baseUrl));
+});

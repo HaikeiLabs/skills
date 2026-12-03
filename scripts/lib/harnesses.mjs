@@ -77,7 +77,7 @@ export function samplingOptions(opts) {
   return options;
 }
 
-export function opencodeConfig(opts, skill, baseURL) {
+export function opencodeConfig(opts, skill, baseURL, apiKey = '') {
   const config = { permission: opencodePermission(skill) };
   if (opts.modelProfile) {
     const [, ...modelParts] = opts.model.split('/');
@@ -85,23 +85,46 @@ export function opencodeConfig(opts, skill, baseURL) {
     const options = samplingOptions(opts);
     config.model = opts.model;
     config.provider = { eval: { npm: '@ai-sdk/openai-compatible', name: 'Eval model server',
-      options: { baseURL },
+      options: { baseURL, ...(apiKey ? { apiKey } : {}) },
       models: { [modelId]: { name: modelId, ...(Object.keys(options).length ? { options } : {}) } } } };
   }
   return config;
 }
 
+// The endpoint of a profile: resolved from Kei (opts.modelEndpoint, a
+// non-enumerable property set by run-evals) or read from base_url_env.
+export function profileEndpoint(opts) {
+  if (opts.modelEndpoint) return opts.modelEndpoint;
+  const envName = opts.baseUrlEnv;
+  const baseURL = envName ? process.env[envName] : null;
+  if (envName && !baseURL) throw new Error(`model profile requires ${envName}`);
+  return { baseURL, apiKey: '' };
+}
+
+// A config that carries a provider key is written to a 0600 file in a fresh
+// 0700 directory outside the scratch project, never into the environment
+// (OPENCODE_CONFIG_CONTENT would put it in every child's environment). The
+// directory is pushed on `cleanup`, which the runner removes after the run.
+export function privateConfigFile(config, cleanup) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skill-eval-model-'));
+  fs.chmodSync(dir, 0o700);
+  cleanup.push(dir);
+  const file = path.join(dir, 'opencode.json');
+  fs.writeFileSync(file, JSON.stringify(config), { mode: 0o600, flag: 'wx' });
+  return file;
+}
+
 // Each run also gets its own data home. opencode keeps its session database
 // there; with one shared database, concurrent runs fail with "database is
 // locked".
-export function opencodeEnv(config, cwd) {
+export function opencodeEnv(config, cwd, configFile = '') {
   const configHome = path.join(cwd, '.eval-config-home');
   const dataHome = path.join(cwd, '.eval-data-home');
   fs.mkdirSync(configHome, { recursive: true });
   fs.mkdirSync(dataHome, { recursive: true });
   return {
-    OPENCODE_CONFIG_CONTENT: JSON.stringify(config),
-    OPENCODE_CONFIG: '',
+    ...(configFile ? {} : { OPENCODE_CONFIG_CONTENT: JSON.stringify(config) }),
+    OPENCODE_CONFIG: configFile,
     OPENCODE_PURE: '1',
     OPENCODE_DISABLE_AUTOUPDATE: '1',
     XDG_CONFIG_HOME: configHome,
@@ -158,11 +181,10 @@ export const HARNESSES = {
     // skills or plugins), no OPENCODE_CONFIG file, and pure mode (no external
     // plugins). Skip ~/.claude/skills and ~/.agents/skills; .opencode/skills
     // still loads.
-    env: (opts, { cwd, skill }) => {
-      const envName = opts.baseUrlEnv;
-      const baseURL = envName ? process.env[envName] : null;
-      if (envName && !baseURL) throw new Error(`model profile requires ${envName}`);
-      return opencodeEnv(opencodeConfig(opts, skill, baseURL), cwd);
+    env: (opts, { cwd, skill, cleanup = [] }) => {
+      const { baseURL, apiKey } = profileEndpoint(opts);
+      const config = opencodeConfig(opts, skill, baseURL, apiKey);
+      return opencodeEnv(config, cwd, apiKey ? privateConfigFile(config, cleanup) : '');
     },
   },
   pi: {
@@ -177,9 +199,10 @@ export const HARNESSES = {
         '--print', '--', prompt]];
     },
     env: (opts, { cwd }) => {
-      const envName = opts.baseUrlEnv;
-      const baseURL = envName ? process.env[envName] : null;
-      if (envName && !baseURL) throw new Error(`model profile requires ${envName}`);
+      const { baseURL, apiKey } = profileEndpoint(opts);
+      // pi's read tool has no path rule, so the model could open a key file
+      // wherever it is written. Keyed profiles run on opencode only.
+      if (apiKey) throw new Error('this model profile carries a provider key; run it with --harness opencode (pi cannot keep the key from the model)');
       const agentDir = path.join(cwd, '.eval-pi-agent');
       const home = path.join(cwd, '.eval-home');
       fs.mkdirSync(agentDir, { recursive: true });

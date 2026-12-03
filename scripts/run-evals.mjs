@@ -24,6 +24,16 @@
  * must be advertised. Use --no-preflight for scripted or fake harnesses that
  * do not have a live model endpoint.
  *
+ * A `backend: kei` profile names a Kei model profile (kei_model_profile: id or
+ * display name, optional kei_agent_id) instead of an endpoint. The runner
+ * resolves its model, endpoint and provider key once, from `kei-proxy serve`
+ * over KEI_RUNTIME_SOCKET_PATH with KEI_RUNTIME_TOKEN (lib/kei.mjs), and runs
+ * as that runtime's Kei agent. The key goes only into a 0600 opencode config
+ * file in a private temp directory, removed after each run; it is scrubbed
+ * from every saved response and stderr and never printed. A profile that
+ * cannot be resolved blocks the run (exit 2). Keyed profiles need
+ * --harness opencode. --profiles reads another model-profiles.yaml.
+ *
  * Unlike the verify-* scripts this calls models, so it is not run in CI.
  * It needs the harness CLI on PATH and logged in.
  *
@@ -49,7 +59,7 @@
  *                              [--skills-dir DIR] [--out DIR] [--no-baseline]
  *                              [--jobs N] [--model M] [--cases SPEC] [--skip-long]
  *                              [--model-profile NAME] [--threshold N] [--repeats N]
- *                              [--run-timeout SECONDS] [--no-preflight]
+ *                              [--run-timeout SECONDS] [--no-preflight] [--profiles FILE]
  *   node scripts/run-evals.mjs --grade-only DIR    # (re)grade existing DIR/<eval>/<config>/outputs/response.md
  */
 import { execFileSync } from 'node:child_process';
@@ -63,13 +73,14 @@ import { gradeChecks, hasChecks, MISSING_CHECKS, missingChecksSummary } from './
 import { makeBenchmark, belowThreshold } from './lib/benchmark.mjs';
 import { resolveSkillsDir } from './lib/paths.mjs';
 import { HARNESSES } from './lib/harnesses.mjs';
+import { resolveKeiModel } from './lib/kei.mjs';
 import { stageSkill } from './lib/stage.mjs';
 import { noAnswer, parseModelProfile, resolveRunTimeoutSeconds, runCommand, runError, timeoutSummary, timingRecord } from './lib/run.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function parseArgs(argv) {
-  const opts = { skills: [], skillsDir: null, harness: 'opencode', out: null, baseline: true, jobs: 4, model: null, modelProfile: null, threshold: 0.9, repeats: 1, repeatsProvided: false, gradeOnly: null, runTimeout: null, cases: null, caseFilter: null, preflight: true, skipLong: false, skippedSuites: [] };
+  const opts = { skills: [], skillsDir: null, harness: 'opencode', out: null, baseline: true, jobs: 4, model: null, modelProfile: null, profiles: null, threshold: 0.9, repeats: 1, repeatsProvided: false, gradeOnly: null, runTimeout: null, cases: null, caseFilter: null, preflight: true, skipLong: false, skippedSuites: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--skill') opts.skills.push(argv[++i]);
@@ -82,6 +93,7 @@ function parseArgs(argv) {
     else if (a === '--jobs') opts.jobs = Number(argv[++i]);
     else if (a === '--model') opts.model = argv[++i];
     else if (a === '--model-profile') opts.modelProfile = argv[++i];
+    else if (a === '--profiles') opts.profiles = argv[++i];
     else if (a === '--threshold') opts.threshold = Number(argv[++i]);
     else if (a === '--repeats') { opts.repeats = Number(argv[++i]); opts.repeatsProvided = true; }
     else if (a === '--grade-only') opts.gradeOnly = argv[++i];
@@ -102,9 +114,10 @@ function parseArgs(argv) {
   if (opts.modelProfile && !['opencode', 'pi'].includes(opts.harness)) throw new Error('--model-profile requires --harness opencode or pi');
   let profile = null;
   if (opts.modelProfile) {
-    profile = parseModelProfile(fs.readFileSync(path.join(ROOT, 'evals/model-profiles.yaml'), 'utf8'), opts.modelProfile);
+    profile = parseModelProfile(fs.readFileSync(path.resolve(opts.profiles ?? path.join(ROOT, 'evals/model-profiles.yaml')), 'utf8'), opts.modelProfile);
     if (!profile) throw new Error(`unknown model profile ${opts.modelProfile}`);
     opts.model = profile.model;
+    if (profile.backend === 'kei') opts.kei = { selector: profile.keiModelProfile, agentId: profile.keiAgentId };
     opts.baseUrlEnv = profile.baseUrlEnv;
     opts.temperature = profile.temperature;
     opts.topP = profile.topP;
@@ -135,11 +148,19 @@ async function answer(skill, prompt, withSkill, opts, runDir) {
   const cwd = scratchProject(skill, path.join(opts.skillsDir, skill), withSkill, opts.harness);
   const outFile = path.join(cwd, 'last-message.md');
   const [cmd, args] = HARNESSES[opts.harness].command(prompt, opts.model, cwd, outFile, { ...opts, skill });
-  const res = await runCommand(cmd, args, { cwd, timeoutMs: opts.runTimeoutSeconds * 1000,
-    env: HARNESSES[opts.harness].env?.(opts, { cwd, skill }) ?? {} });
+  // Private files a harness env writes (a keyed model config); removed after the run.
+  const cleanup = [];
+  let res;
+  try {
+    res = await runCommand(cmd, args, { cwd, timeoutMs: opts.runTimeoutSeconds * 1000,
+      env: HARNESSES[opts.harness].env?.(opts, { cwd, skill, cleanup }) ?? {} });
+  } finally {
+    for (const dir of cleanup) fs.rmSync(dir, { recursive: true, force: true });
+  }
+  res = { ...res, stdout: scrubKey(res.stdout, opts), stderr: scrubKey(res.stderr, opts) };
   let response = res.stdout;
   if (HARNESSES[opts.harness].readsOutputFile && fs.existsSync(outFile)) {
-    response = fs.readFileSync(outFile, 'utf8');
+    response = scrubKey(fs.readFileSync(outFile, 'utf8'), opts);
   }
   fs.mkdirSync(path.join(runDir, 'outputs'), { recursive: true });
   fs.writeFileSync(path.join(runDir, 'outputs', 'response.md'), response);
@@ -162,6 +183,13 @@ async function answer(skill, prompt, withSkill, opts, runDir) {
   // A clean exit with no answer is a failed run, not an incomplete one.
   if (empty) return { response: '', noAnswer: empty };
   return { response };
+}
+
+// A harness that echoes the provider key (an error dump, a debug line) must
+// not carry it into response.md, stderr.txt or the log.
+function scrubKey(text, opts) {
+  const key = opts.modelEndpoint?.apiKey;
+  return key && typeof text === 'string' ? text.split(key).join('[redacted]') : text;
 }
 
 // Every check fails on a run with no answer (a not_contains check would
@@ -274,7 +302,20 @@ async function main() {
     report(results, dir, opts);
     return;
   }
-  if (opts.preflight && opts.modelProfile && opts.baseUrlEnv) {
+  if (opts.kei) {
+    // Resolved once per run; the key stays in this process (non-enumerable, so
+    // it never serializes with opts).
+    const resolved = await resolveKeiModel({ ...opts.kei });
+    opts.model = `eval/${resolved.model}`;
+    Object.defineProperty(opts, 'modelEndpoint', {
+      value: { baseURL: resolved.endpoint, apiKey: resolved.credential }, enumerable: false,
+    });
+    process.stderr.write(`model profile ${opts.modelProfile}: Kei model profile ${resolved.profileId}, model ${resolved.model}\n`);
+    if (opts.preflight) {
+      await preflightModel({ model: opts.model, baseUrl: resolved.endpoint, apiKey: resolved.credential,
+        label: `Kei model profile '${opts.kei.selector}'` });
+    }
+  } else if (opts.preflight && opts.modelProfile && opts.baseUrlEnv) {
     await preflightModel({ model: opts.model, baseUrl: process.env[opts.baseUrlEnv] });
   }
   if (!fs.existsSync(opts.skillsDir) || !fs.statSync(opts.skillsDir).isDirectory()) {

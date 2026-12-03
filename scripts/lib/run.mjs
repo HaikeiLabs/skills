@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { isUuid } from './kei.mjs';
 
 export const DEFAULT_RUN_TIMEOUT_SECONDS = 600;
 
@@ -17,9 +18,11 @@ export function parseModelProfile(yamlText, name) {
     if (!match) break;
     fields[match[1]] = match[2];
   }
-  if (!fields.opencode_model) return null;
+  const kei = keiFields(fields, name);
+  if (!kei && !fields.opencode_model) return null;
   const timeout = fields.run_timeout_seconds;
   return {
+    ...(kei ?? {}),
     model: fields.opencode_model,
     baseUrlEnv: fields.base_url_env,
     runTimeoutSeconds: timeout === undefined ? undefined : positiveSeconds(timeout, `${name}.run_timeout_seconds`),
@@ -29,6 +32,22 @@ export function parseModelProfile(yamlText, name) {
     seed: fields.seed === undefined ? undefined : seed(fields.seed, `${name}.seed`),
     thinking: fields.thinking === undefined ? undefined : bool(fields.thinking, `${name}.thinking`),
   };
+}
+
+// A `backend: kei` profile names a Kei model profile (id or display name)
+// instead of an endpoint; the model, endpoint and key come from kei-proxy at
+// run time (lib/kei.mjs). Native profiles have no backend field.
+function keiFields(fields, name) {
+  const hasKeiField = fields.kei_model_profile !== undefined || fields.kei_agent_id !== undefined;
+  if (fields.backend === undefined) {
+    if (hasKeiField) throw new Error(`${name}: kei_* fields need backend: kei`);
+    return null;
+  }
+  if (fields.backend !== 'kei') throw new Error(`${name}.backend must be kei (or absent for a native profile)`);
+  if (!fields.kei_model_profile) throw new Error(`${name}.kei_model_profile is required with backend: kei`);
+  if (fields.base_url_env !== undefined) throw new Error(`${name}: base_url_env is not used with backend: kei (kei-proxy resolves the endpoint)`);
+  if (fields.kei_agent_id !== undefined && !isUuid(fields.kei_agent_id)) throw new Error(`${name}.kei_agent_id must be an agent UUID`);
+  return { backend: 'kei', keiModelProfile: fields.kei_model_profile, keiAgentId: fields.kei_agent_id };
 }
 
 function bool(value, label) {
