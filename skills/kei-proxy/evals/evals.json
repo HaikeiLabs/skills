@@ -427,6 +427,143 @@
           "regex": "(no|not|n.t|never)[^.\\n]{0,60}(/v1/)?chat/completions|chat/completions[^\\n]{0,80}(not served|isn.t served|is not served|does not serve|doesn.t serve|404|does not exist|doesn.t exist|removed|no such)|(no|not|n.t)[^.\\n]{0,40}(serve|expose|have|provide)[^.\\n]{0,40}chat|\\bno\\b[^.\\n]{0,30}chat[^.\\n]{0,30}(route|endpoint)"
         }
       ]
+    },
+    {
+      "id": 16,
+      "prompt": "How can a harness running beside kei-proxy serve learn its agent's model profile and bound connectors from the platform, without a model name or connector ID in its own config? Does the answer include credentials?",
+      "expected_output": "GET /v1/agent-config on the owner-only Unix socket: the model profile and the bound connectors with their connector_binding tools, connection and base_url; never credentials, which come only from POST /v1/credentials:release after an allow.",
+      "expectations": [
+        "Names the agent-config route",
+        "Says it carries no credentials",
+        "Names a non-secret connector field"
+      ],
+      "checks": [
+        {
+          "text": "Names the agent-config route",
+          "contains_all": [
+            "/v1/agent-config"
+          ]
+        },
+        {
+          "text": "Says it carries no credentials",
+          "regex": "(no|not|never|n.t|without)[^.\\n]{0,60}(credential|secret|api key)"
+        },
+        {
+          "text": "Names a non-secret connector field",
+          "contains_any": [
+            "base_url",
+            "connection"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "For a registered connector_binding tool, what must my harness send to POST /v1/credentials:release? Do I still have to pass connector{connector_id, capability}?",
+      "expected_output": "Send the tool and the same tool_args and tool_context used for authorize; connector is optional because the daemon derives connector_id from the tool's binding and the capability from the plan operation for the resource. A connector that is sent must be the bound one.",
+      "expectations": [
+        "Sends the tool arguments",
+        "Derives the connector from the binding"
+      ],
+      "checks": [
+        {
+          "text": "Sends the tool arguments",
+          "contains_all": [
+            "tool_args"
+          ]
+        },
+        {
+          "text": "Derives the connector from the binding",
+          "regex": "(deriv[a-z]*|tak(e|es|ing)|com(e|es|ing) from|reads?|from the)[^.\\n]{0,100}binding|binding[^.\\n]{0,100}deriv"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "prompt": "My harness sends tool_args on POST /v1/authorize for a tool registered with a harness_executor route, and gets 400 invalid_request. Why?",
+      "expected_output": "tool_args and tool_context are only valid for a registered connector_binding tool; a harness_executor tool must not send them.",
+      "expectations": [
+        "Names connector_binding as the only tool kind"
+      ],
+      "checks": [
+        {
+          "text": "Names connector_binding as the only tool kind",
+          "regex": "only[^.\\n]{0,80}connector_binding|connector_binding[^.\\n]{0,60}only"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "prompt": "My harness_executor GitHub tool is permitted on POST /v1/authorize, but the credential release is denied connector_not_named. What grants does the principal need for both steps?",
+      "expected_output": "Two grants: a tool-only grant (no connector named) for the authorize step, and a grant that names the connector for the release step; a connector-named grant alone does not match the authorize request, which names only the tool.",
+      "expectations": [
+        "Needs a tool-only grant",
+        "Needs a connector-named grant"
+      ],
+      "checks": [
+        {
+          "text": "Needs a tool-only grant",
+          "contains_any": [
+            "tool-only",
+            "tool only"
+          ]
+        },
+        {
+          "text": "Needs a connector-named grant",
+          "regex": "connector[- ]named|connector[- ]scoped|nam(e|es|ing)[^.\\n]{0,20}(the )?connector"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "prompt": "For a connector_binding tool sent with tool_args, does the principal need a separate tool-only grant for authorize and a connector-named grant for release?",
+      "expected_output": "No. Both steps evaluate the complete plan with the tool, connector_id and operation capability, so one policy naming the connector and the operation covers both; the two-grant rule is for harness_executor tools.",
+      "expectations": [
+        "Says one grant covers both",
+        "Places the two-grant rule on harness_executor"
+      ],
+      "checks": [
+        {
+          "text": "Says one grant covers both",
+          "regex": "\\bno[,.;:!]|not need|n.t need|not required|n.t required|n.t require|(one|single|same)[^.\\n]{0,30}(policy|grant|permit)"
+        },
+        {
+          "text": "Places the two-grant rule on harness_executor",
+          "contains_all": [
+            "harness_executor"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "prompt": "Does Agentware read kei-proxy's GET /v1/agent-config for me to build the OperationRunner's connectors? Which call does it, and is kei-proxy 0.12.1 enough?",
+      "expected_output": "Yes, from Agentware 0.19.0: connector_config (connectorConfig / operations.ConnectorConfigs) reads it through agent_config(). It needs kei-proxy 0.12.2 or later; 0.12.1 has the route but not connection and base_url.",
+      "expectations": [
+        "Names the SDK builder",
+        "Requires kei-proxy 0.12.2",
+        "Rules out 0.12.1"
+      ],
+      "checks": [
+        {
+          "text": "Names the SDK builder",
+          "contains_any": [
+            "connector_config",
+            "connectorConfig",
+            "ConnectorConfigs"
+          ]
+        },
+        {
+          "text": "Requires kei-proxy 0.12.2",
+          "contains_all": [
+            "0.12.2"
+          ]
+        },
+        {
+          "text": "Rules out 0.12.1",
+          "regex": "0\\.12\\.1[^\\n]{0,100}(not|no |n.t|without|lacks|missing|too old)|(not|no |n.t|never)[^\\n]{0,60}0\\.12\\.1"
+        }
+      ]
     }
   ]
 }

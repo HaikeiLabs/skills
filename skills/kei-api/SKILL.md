@@ -130,7 +130,7 @@ When a chat-platform identity (Teams, Slack, or Discord) is not linked to a
 Kei user, `POST /api/v1/authorize` returns `decision: "enrollment_required"`
 with an `enrollment` block carrying a one-time claim-link `url` and
 `expires_at` (~15 minutes). The user visits the link to self-enroll as a
-workspace member with default group access.
+workspace member; workspace membership carries `autogroup:member` access.
 
 ### Endpoints
 

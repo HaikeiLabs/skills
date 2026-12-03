@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "I'm an admin and just created an MCP connector with slug linear_mcp. Give me the remaining steps to make it callable from a harness today. Do you need me to paste our OAuth client secret here?",
-      "expected_output": "Upgrade to kei 0.2.3 or later and log in; confirm activation and workspace admins group access; connect the admin's account using the connector ID and workspace name; make the first tool-list call from a harness; review and approve the candidate manifest; sync harness configuration and follow Codex hook trust guidance if using Codex.",
+      "expected_output": "Upgrade to kei 0.2.3 or later and log in; confirm activation and the default autogroup:member access; connect the admin's account using the connector ID and workspace name; make the first tool-list call from a harness; review and approve the candidate manifest; sync harness configuration and follow Codex hook trust guidance if using Codex.",
       "expectations": [
         "Explains the ordered activation, per-user connect, first tool-list, manifest review and approval, and harness sync flow.",
         "Uses the workspace name in the connect command.",
@@ -95,10 +95,10 @@
     {
       "id": 5,
       "prompt": "I created this connector last month and now connect returns `no_matching_policy`. I'm using workspace UUID as --workspace. How should I troubleshoot?",
-      "expected_output": "--workspace takes the workspace name; retry with the exact name. Older connectors may not have the creating-admin admins-group permit, so an admin must add the group permit. no_matching_policy is an access-policy issue; do not guess UUID support or silently make a production policy change.",
+      "expected_output": "--workspace takes the workspace name; retry with the exact name. Connectors now default to autogroup:member; connectors created before that change may be scoped to autogroup:admin, so an admin may need to widen them to autogroup:member. no_matching_policy is an access-policy issue; do not guess UUID support or silently make a production policy change.",
       "expectations": [
         "Corrects workspace UUID to workspace name.",
-        "Identifies that older connectors may need a group permit added by an admin.",
+        "Identifies that connectors created before the autogroup:member default may be scoped to autogroup:admin and an admin can widen them to autogroup:member.",
         "States production policy changes are the admin's decision.",
         "Treats no_matching_policy as a policy issue rather than missing tools."
       ],
@@ -108,8 +108,8 @@
           "regex": "(?=[\\s\\S]*--workspace)(?=[\\s\\S]*(?:workspace name|workspace NAME|--workspace\\s+<(?:(?:workspace[-_ ]?)?name)>|name instead of (?:the )?(?:UUID|ID)|use (?:the )?workspace name))(?=[\\s\\S]*(?:UUID|workspace ID|workspace id))"
         },
         {
-          "text": "Identifies that older connectors may need a group permit added by an admin.",
-          "regex": "(?=[\\s\\S]*(?:older|existing|pre-existing|created earlier|from before|last month))(?=[\\s\\S]*connector)(?=[\\s\\S]*(?:admins group|admins|group|permit|policy|allow|access))(?=[\\s\\S]*(?:admin|administrator)[\\s\\S]{0,140}(?:add|grant|create|permit|policy|allow|access)|(?:permit|policy|allow|access)[\\s\\S]{0,140}(?:add|grant)[\\s\\S]{0,140}(?:admin|administrator))"
+          "text": "Identifies that connectors created before the autogroup:member default may be scoped to autogroup:admin and an admin can widen them to autogroup:member.",
+          "regex": "(?=[\\s\\S]*(?:[oO]lder|existing|[pP]re-existing|created earlier|[cC]reated before|from before|last month))(?=[\\s\\S]*[cC]onnector)(?=[\\s\\S]*autogroup[: ]?admin)(?=[\\s\\S]*(?:widen|broaden|grant|add|switch|move|change)[\\s\\S]{0,80}autogroup[: ]?member|autogroup[: ]?member[\\s\\S]{0,80}(?:widen|broaden|grant|add|switch|move|change))"
         },
         {
           "text": "States production policy changes are the admin's decision.",

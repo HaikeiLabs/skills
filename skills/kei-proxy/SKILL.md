@@ -141,15 +141,16 @@ all runtime operations.
 | Decide a tool call (primary) | `PUT /v1/session`, then `POST /v1/authorize` with `X-Kei-Session` on the socket, through the agentware socket client |
 | Decide a tool call with no daemon (fallback; fetches its credential on allow) | `kei-proxy authorize --user U --tool T --action A --resource R` |
 | Release a credential for a connector Kei checks | `POST /v1/credentials:release` on the socket |
+| Read the agent's assigned model profile and bound connectors (no credentials) | `GET /v1/agent-config` on the socket (kei-proxy 0.12.0 or later; `connection` and `base_url` from 0.12.2) |
 | Verify installation + first heartbeat | `kei-proxy runtime bootstrap` |
 | Keep liveness current | `kei-proxy runtime heartbeat --interval 1m` |
 | Ship local audit JSONL | `kei-proxy collector [--poll --poll-interval 1m]` |
-| Sync credential-store metadata; deliver connector secrets to this runtime | `kei-proxy credential sync` (claims one pending delivery per run) |
+| Sync credential-store metadata; deliver connector secrets and model-profile keys to this runtime | `kei-proxy credential sync` (claims one pending delivery per run; a `--secret-name` reference model profile has no delivery) |
 | Release a credential inside the daemon (identity mode) | `POST /v1/credentials:release` on the socket (`KEI_CREDENTIAL_RELEASE=identity`) |
 | Record a harness tool event for audit (report-only; installed by `kei harness sync`, not run by hand) | `kei-proxy hook claude` (event JSON on stdin from Claude Code) |
 | Show bundle state | `kei-proxy policy show` (reads persisted state; never contacts control plane) |
 | Force bundle refresh | `kei-proxy policy sync` (bypasses normal poll schedule) |
-| Long-running daemon (Unix socket + optional TCP) | `kei-proxy serve` (`KEI_RUNTIME_SOCKET_PATH`, default `/run/kei-proxy/runtime.sock`; TCP on `KEI_PROXY_LISTEN_ADDR`, default `:8085`, for existing Docker same-container deployments). Socket routes include `GET /healthz`, `GET /readyz`, session routes, `POST /v1/authorize`, `POST /v1/tools:register`, the model routes `GET /v1/model-config`, `GET /v1/models` and `GET /v1/model-profiles`, and `GET /v1/policy-bundle/status`. There is **no `POST /v1/chat/completions`**: it was removed in HAI-671, and the harness calls the model provider itself. |
+| Long-running daemon (Unix socket + optional TCP) | `kei-proxy serve` (`KEI_RUNTIME_SOCKET_PATH`, default `/run/kei-proxy/runtime.sock`; TCP on `KEI_PROXY_LISTEN_ADDR`, default `:8085`, for existing Docker same-container deployments). Socket routes include `GET /healthz`, `GET /readyz`, session routes, `POST /v1/authorize`, `POST /v1/credentials:release`, `POST /v1/tools:register`, `GET /v1/agent-config`, the model routes `GET /v1/model-config`, `GET /v1/models` and `GET /v1/model-profiles`, and `GET /v1/policy-bundle/status`. There is **no `POST /v1/chat/completions`**: it was removed, and the harness calls the model provider itself. |
 
 `kei-proxy org` and `kei-proxy init` also exist. They call the Kei API
 directly with a service secret and are Haikei-internal provisioning tools, not
@@ -217,6 +218,57 @@ evaluator = KeiProxyEvaluator(select_authorization_client("discord"))
 - **The runtime token is never logged.** The client reads `KEI_RUNTIME_TOKEN`
   per request and sends it only as `Authorization: Bearer`; it is never in a
   log line, an error message or a repr.
+
+## Agent config: `GET /v1/agent-config`
+
+From kei-proxy 0.12.0, `GET /v1/agent-config` on the socket returns what the
+platform assigned to this installation's agent, so the harness config names
+no model and no connector ID. It is token-authenticated, served only on the
+owner-only Unix socket (never TCP), and built from memory: the verified v2
+bundle for the runtime identity's default agent (never a caller-supplied
+agent) plus a model-profile snapshot. The route makes no provider or
+control-plane call.
+
+```json
+{
+  "schema": "kei.agent-config/v1",
+  "model_profile": {"profile_id": "…", "status": "active", "model": "…", "endpoint": "https://…", "is_default": true},
+  "connectors": [
+    {"connector_id": "…", "name": "acme-github", "kind": "native", "connection": "pat", "base_url": "https://api.github.com",
+     "tools": [{"tool": "github.list_pulls", "operations": ["list"], "binding_version": "v1", "resource_template": "repos/{owner}/{repository}"}]}
+  ]
+}
+```
+
+- `model_profile` is the agent's assigned profile. `model`, `endpoint` and
+  `is_default` appear only while the snapshot matches that active
+  assignment; there is never an API key. It is absent when the agent has
+  no profile.
+- `connectors` are the connectors bound to the agent, each with the
+  registered `connector_binding` tools with a valid plan routed through it.
+  A tool's `operations` are its plan's operation ids (the plan's own names,
+  such as `list`), not capabilities. From kei-proxy
+  0.12.2 a connector also carries `connection` (the contract connection the
+  installation uses, such as `pat` or `user_oauth`) and `base_url` (the
+  resolved https provider origin), both chosen at connector setup. Fields
+  the bundle does not carry are omitted.
+- It is metadata only: never a credential, secret reference, or secret
+  backend. Credentials come only from `POST /v1/credentials:release` after
+  an allow.
+- `503 agent_config_unavailable` means the runtime identity, its default
+  agent, or a fresh verified v2 bundle is unavailable. Treat it as no
+  configuration, not as an empty one.
+
+`GET /v1/model-config` is unchanged.
+
+From Agentware 0.19.0, the SDK reads this route for you: the socket client's
+`agent_config()` (TypeScript `agentConfig()`, Go `AgentConfig(ctx)`) returns
+it with any credential or secret-reference field removed, and
+`connector_config` builds the OperationRunner's connector config from it. A
+platform-built entry carries no connector ID, so the runner's credential
+release omits `connector` and kei-proxy derives it from the tool binding
+(below). That needs kei-proxy 0.12.2 or later; 0.12.1 has the route but not
+`connection` and `base_url`. See `agentware-sdk`.
 
 ## authorize: the one-shot CLI fallback
 
@@ -323,6 +375,48 @@ the installed kei-proxy version and the active policy bundle.** The credential
 value is the only key material that leaves the daemon; it is never written to
 disk or logged. For retried writes, pass `--idempotency-key` so the runtime
 can deduplicate.
+
+### Tool arguments and the connector on authorize and release
+
+- `tool_args` and `tool_context` are valid only for a registered
+  `connector_binding` tool. Sending them for any other tool, including a
+  `harness_executor` tool, is `400 invalid_request` ("tool_args and
+  tool_context are only valid for a registered connector_binding tool"), and
+  so is `tool_context` without `tool_args`. The runtime validates them
+  against the bundle's plan schemas and derives every operation itself.
+- For a `connector_binding` tool, authorize sends no `connector{...}`; the
+  connector comes from the registered plan.
+- From kei-proxy 0.12.0, credential release derives the connector from the
+  tool binding. For a registered `connector_binding` tool sent with the same
+  `tool_args` and `tool_context` used to authorize, `connector{connector_id,
+  capability}` is optional: the daemon takes `connector_id` from the tool's
+  verified binding and the capability from the plan operation whose resource
+  is the requested `resource`, so the harness never handles a connector ID.
+  A caller that still sends `connector` must name the bound one, otherwise
+  `tool_not_registered`. When no single plan operation matches the resource,
+  the release denies `operation_plan_invalid`.
+- Any other release (no registered `connector_binding` tool with
+  `tool_args`) still requires `connector{connector_id, capability}`, or it is
+  `400 invalid_request`.
+
+### Grants for a tool that releases a credential
+
+The grants a principal needs depend on how the tool is registered:
+
+- **`connector_binding` tool sent with `tool_args`** (the Agentware
+  OperationRunner path). Authorize and release both evaluate the complete
+  plan, and each operation request carries the tool, the `connector_id` and
+  the bare operation id as the capability. One permit covers both steps:
+  a permit for the tool (`tool:github.list_pulls`; the catalog compiles it
+  with the binding's connector and each operation the tool requires), or an
+  operation grant on the bare id (`capability:github.pulls.list`). A
+  trailing `.*` capability (`capability:github.*`) covers reads only.
+- **`harness_executor` tool that releases its own credential**: the two-grant
+  rule. `POST /v1/authorize` names only the tool, so a grant that names a
+  connector does not match it; that step needs a tool-only grant (no
+  connector named), or it denies `no_matching_policy`. The release then needs
+  a grant that names the connector, or it denies `connector_not_named`, even
+  though the tool-only grant permitted the call. Give the principal both.
 
 ## Identity mode: credential release
 

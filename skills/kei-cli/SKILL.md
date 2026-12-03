@@ -139,6 +139,27 @@ alongside `install.sh`.
 
 Use the published release installer above; build commands are not part of this
 public operator guide.
+
+### Update check (kei-cli 0.6.0 or later)
+
+kei checks the same release index as `kei upgrade` at most once a day
+(cached in `~/.config/kei-update-check.json`, short timeout, silent when
+offline). Every command except `help`, `version`, `upgrade`, `doctor` and
+`login` runs the check. When a newer kei or bundled kei-proxy is published
+it prints one line on stderr, at most once a day:
+
+```text
+kei 0.4.0 is available (you have 0.3.7) — run kei upgrade
+```
+
+- Nothing prints with `--json` or `--quiet`, or when stdout is not a
+  terminal. The check never blocks or fails a command.
+- Turn it off with `KEI_NO_UPDATE_CHECK=1`, or `update_check: false` in
+  `~/.config/kei.yaml` (CI and air-gapped installs). `KEI_DEBUG=1` shows why
+  a check failed.
+- `kei doctor` reports the versions: installed vs latest for both kei and
+  kei-proxy, with a warning when only the bundled kei-proxy is behind. Upgrade
+  with `kei upgrade`.
 ## FIRST: log in
 
 Every `kei bot …` command calls the control plane with the operator's CLI
@@ -168,6 +189,13 @@ kei login --no-browser                                          # headless: prin
   login. Either way, run `kei login` again against the host you mean.
 - `kei logout` removes the local keychain entry only; it does not
   revoke the token server-side. Safe to repeat.
+- From kei-cli 0.6.0, a successful `kei login` prints a short summary: this
+  kei and its kei-proxy against the latest release, and every runtime
+  installation in the organization whose reported kei-proxy is below the
+  organization's minimum runtime version (name, current version, the version
+  needed, what it misses, and the upgrade step). The summary never blocks the
+  login, and a lookup that fails is left out. `KEI_NO_UPDATE_CHECK=1` skips
+  the release part.
 
 Commands that do **not** need `kei login`: `kei setup`, `kei runtime
 bootstrap`, `kei upgrade`, `kei help`, `kei --version`. The first two
@@ -310,6 +338,40 @@ kei access grant create --workspace WORKSPACE --principal user:USER_ID \
 kei policy migration-report --workspace WORKSPACE
 ```
 
+### Connector operation grants
+
+A connector operation is granted by its bare operation id, such as
+`github.issues.get`: the target is `capability:github.issues.get`, never
+`connector:github.issues.get` (`connector:<id>` names a connector, not an
+operation). A trailing `.*` family wildcard covers read operations only and
+never opens a write: `capability:github.*` opens every GitHub read, and a
+write needs its exact id.
+
+```sh
+# Standing access for a group to one operation:
+kei policy create --workspace WORKSPACE --group support --allow capability:github.issues.get
+# Temporary access for one user to every GitHub read operation:
+kei access grant create --workspace WORKSPACE --principal user:USER_ID \
+  --target 'capability:github.*' --ttl 4h --reason REASON
+```
+
+A standing policy target must name an exact operation; a wildcard
+`capability:` target on a policy is skipped when the bundle compiles. Use the
+wildcard on an access grant. `kei connectors create --capabilities` takes the
+provider's coarse capability names (such as `repository.read`), not
+operation ids.
+
+A tool permit can also name the connector whose credential the tool may
+receive: `kei policy create ... --allow tool:NAME --connector CONNECTOR`
+(when the workspace has exactly one connector it is the default), or
+`--no-connector` for a tool-only permit. Kei releases a connector credential
+only to a permit that names that connector. A `harness_executor` tool that
+releases its own credential needs both: a tool-only permit for the authorize
+step and a connector-named permit for the release step (see `kei-proxy`). A
+`connector_binding` tool run with its tool arguments needs one permit: either
+`--allow tool:NAME` (the connector comes from the tool's binding) or the
+operation grant `capability:<operation id>`.
+
 The grant's `--ttl` sets its expiry. The authenticated operator is recorded as
 approver; include a reason even where local CLI help marks it optional. The
 migration report is read-only. For the human-facing explanation of groups,
@@ -444,7 +506,8 @@ policies each belong to exactly one workspace.
 | List / get model profiles | `kei model-profiles list [--workspace WS]` / `kei model-profiles get PROFILE [--workspace WS]` | yes |
 | Create a model profile (no credential) | `kei model-profiles create [--workspace WS] --display-name NAME --endpoint URL --default-model MODEL --auth-type none [--workspace-default]` | yes |
 | Create an API-key model profile | `<secret-manager read> \| kei model-profiles create --workspace WS --agent AGENT_ID --display-name NAME --endpoint URL --default-model MODEL --auth-type api_key` | yes |
-| Update / rotate a profile key | `kei model-profiles update PROFILE [--workspace WS] [--default-model M]` / `<secret-manager read> \| kei model-profiles update PROFILE --workspace WS --rotate-key` | yes |
+| Create an API-key profile from a secret already in your store (HAI-1190 release) | `kei model-profiles create --workspace WS --workspace-default --display-name NAME --endpoint URL --default-model MODEL --auth-type api_key --secret-name NAME [--secret-version V]` | yes |
+| Update / rotate a profile key | `kei model-profiles update PROFILE [--workspace WS] [--default-model M]` / `<secret-manager read> \| kei model-profiles update PROFILE --workspace WS --rotate-key` / `kei model-profiles update PROFILE --workspace WS --secret-name NAME [--secret-version V]` | yes |
 | Set the default profile | `kei model-profiles set-default PROFILE [--workspace WS]` | yes |
 | Assign / unassign / show an agent's profile | `kei model-profiles assign PROFILE --workspace WS --agent AGENT_ID` / `unassign\|assignment --workspace WS --agent AGENT_ID` | yes |
 | Can runtimes reach the provider? | `kei model-profiles readiness PROFILE --workspace WS` | yes |
@@ -552,6 +615,19 @@ display name; `--agent` takes an agent ID. Writes require an org admin.
   agent's runtimes, or the workspace's for a workspace default) with the same
   KMP1 envelope as connector secrets, and sends only the sealed copies. If no
   runtime is eligible, `create` fails before creating anything.
+- **Or reference a secret you wrote yourself** (HAI-1190 release):
+  `--secret-name NAME [--secret-version V]` on `create` or `update` with
+  `--auth-type api_key`. `--secret-name` takes the secret's name, not the key
+  value; the CLI rejects a value that looks like an API key. The secret must be in a configured credential store
+  (the organization's, or the workspace's override); the API composes the
+  reference from that store and never adds `secret_name_prefix`. A key in
+  another vault means configuring that vault as the workspace's override
+  store. The CLI reads no key, seals nothing, and needs no credential-sync
+  runtime; the profile is active at once. `--secret-version` is an Azure
+  version (32 hex) or a GCP version number; AWS takes none. It can't be
+  combined with `--rotate-key`, `--auth-type none`, or a key on stdin. `list`
+  shows CREDENTIAL (`credential_source`: `delivered`, `reference`, or `-`)
+  and SECRET (the composed `secret_ref` of a reference profile).
 - `create` requires `--default-model`; `--auth-type` is `none` or `api_key`.
 - The credential store must exist before an API-key profile: `kei
   credential-store put` creates it, `update` changes it. Without one,
@@ -562,11 +638,12 @@ When someone asks for the command to create an API-key profile, answer in
 this order: (1) the credential store must exist first, created with
 `kei credential-store put`; (2) pipe the key from the secret manager into
 `kei model-profiles create` with `--default-model` and `--auth-type api_key`
-(plus `--workspace`/`--agent` for scope); (3) check it with
+(plus `--workspace`/`--agent` for scope), or, when the key is already in the
+store, pass `--secret-name NAME` instead of piping it; (3) check it with
 `kei model-profiles readiness`.
 
-How a deployed runtime then uses the profile (same-account read of `secret_ref`
-versus credential sync) is in `kei-runtime-setup`.
+How a deployed runtime then uses the profile (read of `secret_ref`, credential
+sync, or a secret reference) is in `kei-runtime-setup`.
 
 **Workspace overrides (v0.1.34+).** `kei credential-store get --workspace WS`
 and `kei credential-store put --workspace WS` read or write a workspace-level

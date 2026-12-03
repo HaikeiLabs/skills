@@ -521,6 +521,12 @@ agent-connector binding. Agent-connector bindings apply only to connector/MCP
 tools. A tool is not allowed just because the adapter exposes it; manage group
 membership and policies in the console under **Agents → Groups**.
 
+Apply policies to the built-in autogroups: `autogroup:member` is everyone in
+the workspace (admins included), so a policy on it reaches every user's
+agents; use `autogroup:admin` for rules that should apply to administrators
+only. Every other group is one the org creates itself (with `kei groups
+create` or in the console) — those two are the only built-in groups.
+
 ## 6. Prove it fails closed
 
 Run one permitted, disposable call and one deliberately denied call through
@@ -620,7 +626,8 @@ with an `enrollment` block instead of `deny`:
 The harness must:
 
 1. **Show the claim link privately.** The `url` is a one-time link that enrols
-   the user as a workspace member with default group access; treat it as
+   the user as a workspace member (workspace members get `autogroup:member`
+   access); treat it as
    sensitive — show it only to the user who needs it, never log it or echo it
    to a shared channel.
 2. **Honour the expiry.** `expires_at` is ~15 minutes from issuance; after that
@@ -632,10 +639,10 @@ The harness must:
 4. **Do not auto-retry enrollment.** If the url is expired or the user declines,
    the next authorize call from the same provider identity re-issues a fresh
    enrollment. Do not loop; let the user drive re-authorization.
-5. **Self-enroll grants member + default group.** Redeeming the claim link
-   creates a Kei user (if new) and links the provider identity with member-level
-   access and the workspace's default group. Approval-based elevation
-   (managed access-request flow) is for non-default groups or elevated roles.
+5. **Self-enroll grants member-level access.** Redeeming the claim link
+   creates a Kei user (if new) and links the provider identity as a workspace
+   member, which puts them in `autogroup:member`. Approval-based elevation
+   (managed access-request flow) is for user-created groups or elevated roles.
 
 The `enrollment` object may be absent (no url/expires_at) when the control
 plane cannot issue a claim — for example when the runtime installation has no

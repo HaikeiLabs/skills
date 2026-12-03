@@ -342,14 +342,19 @@ Which path applies:
 
 | Runtime | What it needs |
 |---|---|
-| Same cloud account as the credential store | **Read on that one secret.** No sync key, no delivery, no write. |
+| Same cloud account as the credential store, **existing** profile (its key is already in the store) | **Read on that one secret.** No sync key, no delivery, no write. |
+| Same cloud account, **new** profile or new key | Either credential sync (next section) to deliver the key once, or a secret reference: you write the key into a configured credential store and create the profile with `--secret-name` (see [Use an existing secret](#use-an-existing-secret-no-credential-sync)). Then read on that secret. |
 | Its own, different store | Credential sync (next section) to deliver a new or rotated key into that store. |
+
+Today a same-account runtime can't put a **new** key in the store by reading
+alone: someone has to write it, either credential sync or you.
 
 Set `KEI_SECRETS_BACKEND` to the backend configured for the runtime (for
 example `aws-secrets-manager`); kei-proxy >= 0.7 requires this setting to read
 model-profile or connector secrets.
 
-The AWS statement for the same-account case (read only, one secret):
+The AWS statement for the same-account case (read only, one secret; for a
+`--secret-name` profile, use the ARN of the secret it names):
 
 ```json
 {
@@ -384,19 +389,68 @@ profile is not assigned, see `kei-setup-doctor`.
 
 #### Credential store and credential sync
 
+A model-profile API key reaches your store one of two ways:
+
+- **Credential sync**: Kei seals the key to a runtime, and that runtime writes
+  it into the store (below).
+- **Use an existing secret**: you write the key into the store yourself, and
+  the profile only names it (next subsection). No sync key and no sync runtime.
+
 Credential sync **delivers** a new or rotated model-profile key or connector
-secret into a runtime's **own** store. A runtime in the same cloud account as
-the credential store doesn't need it (see above). Everything stays in your
-environment:
+secret into the store. Everything stays in your environment:
 1. When an admin sets or rotates a key, the control plane seals it to the
    runtime's public sync key and queues a delivery.
 2. `kei-proxy credential sync` claims the delivery, opens it with the private
    sync key, writes it to **your** secret store, and acknowledges it.
 3. kei-proxy reads it from that store when it calls the model or connector.
 
+A delivery is written **once**, into the shared store, by whichever runtime
+claims it. Other runtimes don't need their own delivery: they read the same
+secret through the profile's `secret_ref`, with read access on it.
+
 Kei never holds the private sync key, and plaintext stays in the container
 and the vault. Delivering **model-profile keys** this way is live. Only
 identity-mode `opaque_ref` connectors are gated (see below).
+
+##### Use an existing secret (no credential sync)
+
+Needs the Kei control plane and `kei` CLI release that ships HAI-1190.
+
+The secret must live in a **configured credential store**: the
+organization's store, or the workspace's override store (step 1 below). Kei
+builds the reference from that store's vault, region or project, so a full
+reference to anywhere else is rejected. If the key is in another vault,
+configure that vault as the workspace's override store first
+(`kei credential-store put --workspace WS ...`).
+
+1. Write the provider key into that store yourself, with your own tooling.
+   Kei never writes to your store on this path.
+2. Create the profile with the secret's **name** instead of the key.
+   `--secret-name` takes the secret's name in the store, never the API key
+   value; the CLI rejects a value that looks like a key:
+
+   ```sh
+   kei model-profiles create --workspace WS --workspace-default \
+     --display-name openai --endpoint https://api.openai.com/v1 \
+     --default-model gpt-4.1 --auth-type api_key \
+     --secret-name openai-prod [--secret-version VERSION]
+   ```
+
+   In the console, choose **Use a secret already in your store**. Give the
+   name as it appears in the store; the store's `secret_name_prefix` is not
+   added. `--secret-version` pins an Azure Key Vault version (32 hex
+   characters) or a GCP Secret Manager version number; AWS takes none. The
+   profile then shows `credential_source: reference`, `secret_name`,
+   `secret_version` and the composed `secret_ref`.
+3. The profile is active at once: there is no delivery to claim. The runtime
+   needs **read-only** access on that vault or secret (for AWS,
+   `secretsmanager:GetSecretValue` on its ARN). No sync key, no write.
+
+To rotate, write the new value to the same secret, or point the profile at
+another one with
+`kei model-profiles update PROFILE --workspace WS --secret-name NAME`.
+
+##### Set up credential sync
 
 **1. Create the credential store** (org owner/admin, once):
 
@@ -456,18 +510,46 @@ ever sealed to this runtime.
   example IRSA or an instance role) or GCP Application Default Credentials
   (workload identity). Grant the same get + set, no delete.
 
-**5. Run sync after every key or secret change.** Supervisors don't run it for
-you. For example, the openwebui-kei image's entrypoint starts bootstrap,
-`serve` and heartbeat, but it does not run credential sync.
+**5. Run sync after every key or secret change.** Most supervisors don't run
+it for you; HAI-1191 tracks moving sync into `serve`. The Open WebUI image
+(`openwebui-kei`) does, from HaikeiLabs/kei-openwebui#59 (merged 2026-11-30;
+not in v0.4.2 or earlier releases): when
+`KEI_CREDENTIAL_STORE_INSTALLATION_ID`, `KEI_CREDENTIAL_SYNC_KEY_ID` and
+`KEI_CREDENTIAL_SYNC_PRIVATE_KEY` are all set, its entrypoint runs a
+background `kei-proxy credential sync` loop beside `serve`. Each round drains
+pending deliveries until one is idle or fails, then sleeps
+`KEI_CREDENTIAL_SYNC_INTERVAL` seconds (default `60`). A failure is logged
+(with the last 5 stderr lines) and retried; it never stops the container.
+Only some of the three set logs a warning naming the missing ones and runs
+without the loop. An older image, or any other supervisor, needs sync run
+externally: the loop below, or a scheduled job.
 - Each run claims **one** pending delivery. Repeat until the output shows
-  `"claimed": false`, e.g. after each profile or key change, or on a schedule
-  next to heartbeat.
+  `"claimed": false`.
 - Run it with the same `KEI_RUNTIME_STATE_DIR` as `kei-proxy serve`.
 - The output names what was delivered, never the value.
 
 ```sh
 kei-proxy credential sync | jq '{claimed, success}'
 ```
+
+For a deployed runtime, run sync as a background loop in the container
+entrypoint, started after the daemon is ready:
+
+```sh
+# Same KEI_RUNTIME_STATE_DIR as serve. Drain, then wait; never spin on failure.
+(
+  while true; do
+    # Stop draining on "claimed": false, a non-zero exit, or a failed delivery.
+    while kei-proxy credential sync | jq -e '.claimed and .success' >/dev/null; do :; done
+    sleep 60
+  done
+) &
+```
+
+`credential sync` does not take the state-directory lock that `serve` and
+`runtime heartbeat` take, so it is safe to run beside `serve`. A failed run
+(non-zero exit, or `"success": false`) falls through to the sleep and is
+retried on the next pass.
 
 **Keep it private.**
 - kei-proxy serves on a Unix socket; keep its TCP listener on loopback
@@ -708,20 +790,29 @@ kei connectors list --workspace WS           # the connector is active once its 
   format (base64 32-byte X25519), say bootstrap registers the key only when
   `KEI_CREDENTIAL_STORE_INSTALLATION_ID`, `KEI_CREDENTIAL_SYNC_KEY_ID` and
   `KEI_CREDENTIAL_SYNC_PRIVATE_KEY` are all set, and say sync must be run (one
-  delivery per run) because supervisors don't run it.
+  delivery per run): most supervisors don't run it, but a current
+  `openwebui-kei` image does when the credential store is configured.
 - Whenever an answer covers a deployed runtime using a model profile, YOU
-  MUST say which path applies: a runtime in the **same account** as the
-  credential store needs only **`secretsmanager:GetSecretValue`** (AWS) on
+  MUST say which path applies: for an **existing** profile, a runtime in the
+  **same account** as the credential store needs only
+  **`secretsmanager:GetSecretValue`** (AWS) on
   `kei/model-profiles/<profile_id>-*`, with **no credential sync** and no
-  write; credential sync is only for delivering a key into a runtime's own,
-  different store. Say the harness calls **`kei-proxy model profile`** (or
+  write. A **new** profile's key gets into the store by credential sync or by
+  `--secret-name` (you write the secret into a configured credential store,
+  and Kei stores only the reference). Say the harness calls **`kei-proxy model profile`** (or
   `GET /v1/model-config`) for the profile **assigned** to the runtime's agent,
   refreshes it, and **fails closed**; never hardcode the endpoint or key.
-- Whenever someone asks whether a supervisor or entrypoint (such as the
-  openwebui-kei image) runs credential sync, YOU MUST start the answer with
-  "No: it does not run credential sync", say to run `kei-proxy credential
-  sync` yourself after each key change, and say each run claims one pending
-  delivery.
+- Whenever someone asks whether the `openwebui-kei` image's supervisor runs
+  credential sync, YOU MUST start the answer with "Yes, when the credential
+  store is configured": images from HaikeiLabs/kei-openwebui#59 on run a
+  background `kei-proxy credential sync` loop when
+  `KEI_CREDENTIAL_STORE_INSTALLATION_ID`, `KEI_CREDENTIAL_SYNC_KEY_ID` and
+  `KEI_CREDENTIAL_SYNC_PRIVATE_KEY` are all set, every
+  `KEI_CREDENTIAL_SYNC_INTERVAL` seconds (default 60). Say an older image
+  (v0.4.2 or earlier), or a partial configuration, has no loop, so run
+  `kei-proxy credential sync` externally after each key change, and say each
+  run claims one pending delivery. For any other supervisor or entrypoint,
+  say it does not run sync unless you add the loop yourself.
 - Whenever an answer covers Azure Key Vault or a managed identity for
   credential sync, YOU MUST say to set `AZURE_CLIENT_ID` for a user-assigned
   managed identity, to grant **get and set** on secrets, and to grant **no

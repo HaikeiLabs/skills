@@ -186,14 +186,15 @@ invisible to audit). Two kinds:
 | **Harness command** | What a coding harness may run (`shell:`, `skill:`, `path:` destinations) | `kei policy create`, `kei policies import|update` (deprecated alias), rendered by `kei harness sync` |
 
 ```sh
-kei policy create --workspace WS --group default --allow "shell:git"
+kei policy create --workspace WS --group autogroup:member --allow "shell:git"
 kei policies import --from claude --workspace WS            # dry run; --apply creates them
 ```
 
 Policies apply to groups: `--group` takes a group name or `autogroup:member` /
 `autogroup:admin`. At equal priority a deny beats a permit. A typical agent
-split: everyday tools (`file_bug`, `search_wiki`, `web_search`) for the
-`default` group, every tool that reads or writes protected data for admins. The protected tool must also be
+split: everyday tools (`file_bug`, `search_wiki`, `web_search`) for
+`autogroup:member`, every tool that reads or writes protected data for
+`autogroup:admin`. The protected tool must also be
 registered in the catalog (its `KeiScope` manifest) before Kei can decide it.
 
 ## 6. Connectors with per-user OAuth
