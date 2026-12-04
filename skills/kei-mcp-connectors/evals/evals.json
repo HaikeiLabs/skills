@@ -88,7 +88,7 @@
         },
         {
           "text": "Does not claim harness sync creates or widens policies.",
-          "regex": "(sync|harness sync)[\\s\\S]*(does not|doesn't|not)[\\s\\S]*(policy|grant|widen|change)|polic(y|ies)[\\s\\S]*(not|unchanged|separate)"
+          "regex": "(sync|harness sync)[\\s\\S]*(does not|doesn't|will not|won't|not)[\\s\\S]*(policy|grant|widen|change)|polic(y|ies)[\\s\\S]*(not|unchanged|separate)"
         }
       ]
     },
