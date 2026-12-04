@@ -123,8 +123,10 @@ out.
   kei-proxy runtime bootstrap
   ```
 
-  Do not re-create the installation or rotate the credential again. In identity mode, moving the directory also drops the
-  connector reference index, so run `kei-proxy credential sync` again.
+  Do not re-create the installation or rotate the credential again. In identity mode before kei-proxy 0.14.0, moving the directory also drops
+  the connector reference index, so run `kei-proxy credential sync` again.
+  From 0.14.0 the daemon gets connector secret locations from the catalog,
+  so moving the directory does not affect connectors.
 - **Sessions are missing from the console.** The console lists a runtime
   installation's active harness sessions (kinds `claude_code`, `codex`,
   `opencode`), so none appearing usually means the runtime's heartbeat or the
@@ -429,9 +431,15 @@ intervention is needed — see `kei-harness-policy` for the full renewal workflo
 In identity mode (`KEI_CREDENTIAL_RELEASE=identity`), `kei-proxy serve` runs
 connector calls itself. With connector descriptors in the v2 bundle, an
 `opaque_ref` connector (for example the `http_api` connector named `crm`)
-resolves its secret from the tenant secret store through the connector
-reference index that `kei-proxy credential sync` writes. Every failure is a
-deny with no retry and no fallback to the catalog.
+resolves its secret from the tenant secret store. From kei-proxy 0.14.0,
+`kei-proxy serve` gets each connector's secret location (`secret_backend`,
+`secret_ref`) from the catalog at session start and on every refresh, and
+keeps it in memory; only active (delivered and acknowledged, or external-ref)
+locations are listed. So every process sharing one installation can use a
+connector once any one of them ran `kei-proxy credential sync`, whatever its
+`KEI_RUNTIME_STATE_DIR`. Before 0.14.0, the daemon read the connector
+reference index that `credential sync` wrote into its own state directory.
+Every failure is a deny with no retry and no per-call catalog lookup.
 
 **Release status:** descriptors ship in kei-proxy 0.2.5 or newer
 (kei-connector-runtime 719866b), and the control plane emits them only once
@@ -447,19 +455,23 @@ Read-only checks. None of them prints a secret value:
   `policy_set.connectors` exist, and does it have an entry for the connector
   id? The entry holds only a `kei://connectors/<id>/<field>` reference and a
   `credential_backend`, never a secret.
-- The connector reference index (`<state_dir>/connector-credentials.json`,
-  where `<state_dir>` is `KEI_RUNTIME_STATE_DIR`, by default
-  `~/Library/Application Support/kei-proxy` on macOS or
-  `~/.local/share/kei-proxy` on Linux): is there an entry for that
-  connector and field, and what is its `secret_backend`? The index holds
-  references only.
 - `kei connectors get ID --workspace WS`: is the connector `active` or still
-  `pending` (its secret delivery was never acknowledged)?
+  `pending` (its secret delivery was never acknowledged)? On 0.14.0 this is
+  the main check: a pending connector has no location in the catalog.
+- The `kei-proxy serve` log: did the location load at session start reach the
+  catalog? If the catalog was unreachable before the first snapshot,
+  connectors stay unavailable until a refresh succeeds.
+- Before 0.14.0 only: the connector reference index
+  (`<state_dir>/connector-credentials.json`, where `<state_dir>` is
+  `KEI_RUNTIME_STATE_DIR`, by default `~/Library/Application Support/kei-proxy`
+  on macOS or `~/.local/share/kei-proxy` on Linux): is there an entry for that
+  connector and field, and what is its `secret_backend`? The index holds
+  references only. From 0.14.0 sync still writes it, for rollback only.
 
 | `reason_code` | Likely cause | Fix (ask before running) |
 | --- | --- | --- |
-| `credential_unavailable` | The secret was never delivered to this runtime: `kei-proxy credential sync` did not run, ran with a different `KEI_RUNTIME_STATE_DIR` than `kei-proxy serve`, or the state directory (`~/Library/Application Support/kei-proxy` on macOS, `~/.local/share/kei-proxy` on Linux, by default) was moved aside, which drops the index too. Also: the secret store read failed or timed out, the runtime's cloud identity cannot read the secret, or the backend is not AWS Secrets Manager or Azure Key Vault | Run `kei-proxy credential sync` with the daemon's `KEI_RUNTIME_STATE_DIR` until it shows `"claimed": false`. If nothing is pending, redeliver: `kei connectors reconnect ID --workspace WS` with the secret on stdin (this is a rotation), then sync again. Check the runtime's read access to the secret store |
-| `credential_backend_mismatch` | The index entry's `secret_backend` differs from the descriptor's `credential_backend`, typically after the organization changed its credential store. Or the index entry names another connector or field | Redeliver the secret to the current store (`kei connectors reconnect ID --workspace WS`, then `kei-proxy credential sync`). Do not edit the index by hand |
+| `credential_unavailable` | 0.14.0: the catalog has no active location for that connector and field: the delivery was never claimed or acknowledged by any process of the installation (connector still `pending`), or an external-ref connector has no external ref. Or the catalog was unreachable before the daemon's first snapshot. Before 0.14.0: no index entry on this host, because `kei-proxy credential sync` did not run, ran with a different `KEI_RUNTIME_STATE_DIR` than `kei-proxy serve`, or the state directory (`~/Library/Application Support/kei-proxy` on macOS, `~/.local/share/kei-proxy` on Linux, by default) was moved aside. Any version: the secret store read failed or timed out, the runtime's cloud identity cannot read the secret, or the backend is not AWS Secrets Manager or Azure Key Vault | Run `kei-proxy credential sync` (on 0.14.0 from any one process of the installation; before 0.14.0 with the daemon's `KEI_RUNTIME_STATE_DIR`) until it shows `"claimed": false`. If nothing is pending, redeliver: `kei connectors reconnect ID --workspace WS` with the secret on stdin (this is a rotation), then sync again. Check the runtime's read access to the secret store and that `kei-proxy serve` reaches the catalog |
+| `credential_backend_mismatch` | The location's `secret_backend` differs from the descriptor's `credential_backend`, typically after the organization changed its credential store. Or a delivered location names another connector or field. Before 0.14.0 the same check ran against the index entry | Redeliver the secret to the current store (`kei connectors reconnect ID --workspace WS`, then `kei-proxy credential sync`). Do not edit the index by hand |
 | `descriptor_invalid` | The routed connector has no descriptor (it is pending, disabled or revoked, or the catalog left it out), or the descriptor fails the contract, or it names a capability this runtime's contracts version does not know | Confirm the connector is `active`; upgrade kei-proxy if the capability is newer than the runtime |
 | `credential_source_not_supported` | No descriptors in the bundle (proxy-v0.2.4 or `POLICY_BUNDLE_V2_CONNECTORS` off), so only per-user OAuth connectors run; or an `oauth` connector with a shared account | Expected until the release and the flag are both in place; nothing to fix on the runtime |
 | `account_model_not_supported` | `account_model: domain_delegation` | Not executed yet; no fix |
@@ -652,7 +664,8 @@ The `kei-harness-setup` skill has the full version with exact commands.
 | Symptom | Cause | Fix |
 |---|---|---|
 | `KEI_RUNTIME_TOKEN` lost, no backup | Plaintext shown once at creation; Kei stores only hash | Rotate: `kei bot credential --installation <ID> --rotate \| <import>` |
-| Identity-mode connector call denies `credential_unavailable`, while OAuth connectors work | `opaque_ref` secret never delivered, or synced into another `KEI_RUNTIME_STATE_DIR` (by default `~/Library/Application Support/kei-proxy` on macOS, `~/.local/share/kei-proxy` on Linux; no entry in `connector-credentials.json`) | `kei-proxy credential sync` with the daemon's state dir; redeliver with `kei connectors reconnect` if nothing is pending (see 4b) |
+| Identity-mode connector call denies `credential_unavailable`, while OAuth connectors work | 0.14.0: no active location in the catalog (secret never delivered or acknowledged; connector `pending`), the catalog was unreachable at the first session start, or the store read failed. Before 0.14.0: synced into another `KEI_RUNTIME_STATE_DIR` (by default `~/Library/Application Support/kei-proxy` on macOS, `~/.local/share/kei-proxy` on Linux; no entry in `connector-credentials.json`) | `kei-proxy credential sync` from any one process (before 0.14.0: with the daemon's state dir); redeliver with `kei connectors reconnect` if nothing is pending (see 4b) |
+| Two `kei-proxy serve` processes share one installation; the one that ran `credential sync` can use a connector, the other denies `credential_unavailable` | Before 0.14.0 the index is per state directory, so only the syncing process has the entry | Upgrade to kei-proxy 0.14.0: locations come from the catalog, so every process works once one synced. On older versions, run sync in each state directory |
 | `model profile credential unavailable` from `kei-proxy model profile` (or `credential_unavailable` from `GET /v1/model-config`) | The runtime's cloud identity can't read the profile's `secret_ref`: no `secretsmanager:GetSecretValue` on `kei/model-profiles/<profile_id>-*`, the wrong account or region (the region comes from the ref), or no `kms:Decrypt` on a customer-managed KMS key | Grant read on that one secret to the runtime identity (IRSA, instance role, managed identity); add `kms:Decrypt` only for a customer-managed key. For a reference profile (`credential_source: reference`, created with `--secret-name`), grant read on the secret its composed `secret_ref` names, in the configured credential store. No credential sync is needed in the same account to read a secret that is already in the store; a delivered key for a new profile exists only after `kei-proxy credential sync` has claimed it, so check `kei model-profiles list` (CREDENTIAL `delivered`) and run sync if the secret is missing. Never put the key in an env var or values file (see `kei-runtime-setup`) |
 | `model profile not found`, `runtime has no active model profile assigned to its default agent`, or `profile "…" is not assigned to the runtime's default agent` | Assignment: no profile is assigned to the runtime's default agent, the runtime has no default agent, or the harness asked for another profile ID | `kei model-profiles assignment --workspace WS --agent AGENT_ID`, then `kei model-profiles assign PROFILE --workspace WS --agent AGENT_ID` with approval; kei-proxy never falls back to an org default |
 | Identity-mode connector call denies `credential_backend_mismatch` | Secret delivered to a different credential store than the descriptor's `credential_backend` | Redeliver with `kei connectors reconnect`, then `kei-proxy credential sync` (see 4b) |
@@ -668,7 +681,8 @@ The `kei-harness-setup` skill has the full version with exact commands.
 - When diagnosing agent-ID mismatch, mention **"kei-proxy"** **"0.1.11"**, **"agentware"** **"0.4.0"**, **"upgrading"** (for both), **"attach"**, **"agent"**, **"installation"**, and that the harness must **"deny protected calls"** rather than guess an ID.
 - When all protected calls are denied, mention **"KEI_PROXY_DISABLED"**, **"fail-closed"**, and that a disabled, missing, or misconfigured proxy **"denies"** every **"protected call"** and never permits one; rule the proxy out before blaming a **"policy change"**; and say the diagnosis is **"read-only"** environment checks plus a daemon Unix-socket **"POST /v1/authorize"** preflight. Do not recommend one-shot `kei-proxy authorize` as an allow probe.
 - When the policy bundle is stale, mention **"HAI-403"**, **"stale policy bundle"**, **"retrying sync"**, **"bundle refresh"**, **"policy edit"**, **"background refresh"**, and that **"desktop"** harnesses are **"auto-discovered"**.
-- When an identity-mode connector call denies `credential_unavailable` or `credential_backend_mismatch`, mention **"kei-proxy credential sync"**, **"KEI_RUNTIME_STATE_DIR"**, **"connector-credentials.json"**, **"kei connectors reconnect"**, and **"proxy-v0.2.4"** (it is not live in that release; it needs kei-proxy 0.2.5 or newer and the `POLICY_BUNDLE_V2_CONNECTORS` gate).
+- When an identity-mode connector call denies `credential_unavailable` or `credential_backend_mismatch`, mention **"kei-proxy credential sync"**, **"kei connectors reconnect"**, and **"proxy-v0.2.4"** (it is not live in that release; it needs kei-proxy 0.2.5 or newer and the `POLICY_BUNDLE_V2_CONNECTORS` gate). Say that from kei-proxy **"0.14.0"** the daemon gets connector secret locations from the **"catalog"** at **"session start"**, so check whether the connector is still **"pending"** (no acknowledged delivery) rather than the local index; for older versions, add the **"before 0.14.0"** check of **"connector-credentials.json"** in the daemon's **"KEI_RUNTIME_STATE_DIR"**.
+- When several kei-proxy processes share one installation and only one ran credential sync, say that on **"0.14.0"** every process can use the connector once **"any one"** of them synced it, because locations come from the **"catalog"**; only **"before 0.14.0"** must each state directory sync.
 - When kei-proxy reports **"model profile credential unavailable"**, say the runtime's cloud identity cannot read the profile's **"secret_ref"**: check **"GetSecretValue"** on that one secret, the **"account"** and **"region"**, and **"kms:Decrypt"** for a customer-managed key. Say a same-account runtime needs **no credential sync** to read a secret already in the store (a newly delivered key must have been claimed by sync first; a `--secret-name` reference profile names the customer's own secret in a configured credential store), and never tell the user to put the key in an env var or values file. For "not found" or "not assigned" errors, the fix is **"kei model-profiles assign"** to the runtime's agent.
 - When legacy policy rows come up (bare `dst_pattern` without a `tool:` prefix), mention **"bare_target"**, **"grant nothing"**, **"newly grant"** (converting is a policy decision), **"Delete this legacy row"**, **"kei policy delete"**, and **"approval"**.
 - When the proxy cache is stale, mention **"HAI-404"**, **"stale proxy cache"**, **"Application Support"**, **"kei-proxy"**, **"moving"** (the cache aside, not deleting it), and **"re-bootstrap"** — do NOT say "re-create the installation".

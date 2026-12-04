@@ -598,17 +598,27 @@ explicitly open. Idle sessions are reaped after `KEI_SESSION_IDLE_TTL`
    delivery, writes it to the secret store and acknowledges it. Repeat until
    the output shows `"claimed": false`. The JSON names the connector and
    field, never the value.
-4. Run `credential sync` with the same `KEI_RUNTIME_STATE_DIR` as
-   `kei-proxy serve`. Sync records each delivery in the connector reference
-   index (`connector-credentials.json` in that directory), and that index is
-   where the daemon looks the secret up. The runtime's cloud identity must be
-   able to read the secret (AWS Secrets Manager or Azure Key Vault).
+4. Any one process of the installation can run `credential sync`. From
+   kei-proxy 0.14.0, `kei-proxy serve` gets connector secret locations from
+   the catalog at session start and on every refresh (in memory only), so
+   every process sharing the installation can use the connector once one of
+   them synced it, whatever its `KEI_RUNTIME_STATE_DIR`. Sync still writes the
+   connector reference index (`connector-credentials.json` in the state
+   directory), but only for rollback. The runtime's cloud identity must be
+   able to read the secret (AWS Secrets Manager or Azure Key Vault), and
+   `kei-proxy serve` must reach the catalog at its first session start.
+   Before 0.14.0, the daemon read the index, so `credential sync` had to run
+   with the same `KEI_RUNTIME_STATE_DIR` as `kei-proxy serve` on every host.
 
-A connector whose secret was never delivered, or was synced into another state
-directory, denies `credential_unavailable`. A secret delivered to a different
-backend than the bundle names denies `credential_backend_mismatch` (see
-`kei-setup-doctor`). Rotating a secret is another `reconnect` plus
-`credential sync`, and does not re-issue the policy bundle.
+A connector whose secret was never delivered or acknowledged (no active
+location in the catalog), or whose store read fails, denies
+`credential_unavailable`. A secret delivered to a different backend than the
+bundle names denies `credential_backend_mismatch` (see `kei-setup-doctor`).
+Rotating a secret is another `reconnect` plus `credential sync`, and does not
+re-issue the policy bundle; on 0.14.0 every process picks up the new
+generation within one refresh. An external-ref connector becomes active when
+the first agent bound to it reaches `ready`; the runtime heartbeat no longer
+activates it.
 
 **Release status: not live yet.** Running `opaque_ref` connectors in identity
 mode needs both of these: a kei-proxy release that contains the change

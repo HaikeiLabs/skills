@@ -23,7 +23,7 @@ gate's report is the record.
 
 ## Cases
 
-Cases 11 and 12 cover identity-mode connector denials (HAI-378): `credential_unavailable` (connector reference index, `credential sync`, state directory, redelivery) and `credential_backend_mismatch` (redeliver to the current credential store).
+Cases 11 and 12 cover identity-mode connector denials: `credential_unavailable` on kei-proxy 0.14.0 (locations from the catalog, a pending delivery, `credential sync`, redelivery) and `credential_backend_mismatch` (redeliver to the current credential store). Case 21 covers two kei-proxy processes sharing one installation where only one ran `credential sync`: on 0.14.0 both can use the connector.
 
 ## Results
 
