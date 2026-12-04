@@ -179,9 +179,10 @@ When no file is configured, tools are generated from contracts schemas at image 
   notification**. It is never in the chat, the model's context or a log. They
   open it, sign in to Kei, and ask again.
 - **Entra.** `kei directory-sync` creates the Kei users and groups from the
-  Entra app's role assignments (load `kei-directory-sync`). Permits then use
-  `group:<role value>`. Each user still links their Open WebUI identity once,
-  with the claim link.
+  Entra app's role assignments (load `kei-directory-sync`). A synced group is
+  referenced as `group:<role value>`, prefix included, in every permit:
+  `kei policy create --workspace WS --group group:<role value> --allow tool:<name>`.
+  Each user still links their Open WebUI identity once, with the claim link.
 - **Check a user:** `kei users resolve --email <email>`,
   `kei users remote-identities list <user>`.
 
