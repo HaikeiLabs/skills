@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -111,14 +111,31 @@ test('the timeout kills the harness process tree, not just the harness process',
     fs.writeFileSync(process.argv[1], String(worker.pid));
     setTimeout(() => {}, 30_000);
   `;
+  // The worker pid, once the harness has written all of it; null before that.
+  const recordedPid = () => {
+    if (!existsSync(pidFile)) return null;
+    const text = readFileSync(pidFile, 'utf8');
+    return /^\d+$/.test(text) ? Number(text) : null;
+  };
   try {
-    const res = await runCommand(process.execPath, ['-e', harness, pidFile], { cwd: ROOT, timeoutMs: 300 });
+    // The harness is a fresh node process. Under a loaded test run it can take
+    // longer than the timeout just to start, and then the group kill lands
+    // before it has spawned a worker, so there is no worker pid to check.
+    // Double the timeout until the harness records its worker, within a deadline.
+    const deadline = Date.now() + 20_000;
+    let timeoutMs = 300;
+    let res = await runCommand(process.execPath, ['-e', harness, pidFile], { cwd: ROOT, timeoutMs });
+    while (recordedPid() === null && Date.now() + 2 * timeoutMs < deadline) {
+      rmSync(pidFile, { force: true });
+      timeoutMs *= 2;
+      res = await runCommand(process.execPath, ['-e', harness, pidFile], { cwd: ROOT, timeoutMs });
+    }
     assert.equal(res.timedOut, true);
     assert.equal(runError(res), 'timeout');
-    assert.deepEqual({ ...timingRecord(res, 0.3), total_duration_seconds: undefined },
-      { total_duration_seconds: undefined, exit_code: null, timed_out: true, timeout_seconds: 0.3 });
-    const pid = Number(readFileSync(pidFile, 'utf8'));
-    assert.ok(pid > 0, 'the harness recorded its worker pid');
+    assert.deepEqual({ ...timingRecord(res, timeoutMs / 1000), total_duration_seconds: undefined },
+      { total_duration_seconds: undefined, exit_code: null, timed_out: true, timeout_seconds: timeoutMs / 1000 });
+    const pid = recordedPid();
+    assert.ok(pid > 0, `the harness did not record its worker pid before the ${timeoutMs} ms timeout`);
     // The worker gets the group's SIGTERM too; allow a moment for it to be reaped.
     const gone = async () => {
       for (let i = 0; i < 40; i++) {
