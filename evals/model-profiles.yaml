@@ -49,13 +49,16 @@ profiles:
   # .github/workflows/agent-evals.yaml); the native profiles above stay for
   # local runs. A display name is looked up among the profiles assigned to
   # the runtime's agent, so it must be unique there; each names its model,
-  # never a host.
+  # never a host. Four profiles share one matrix, and GitHub creates at most
+  # 256 jobs per matrix: the hosted profiles take bigger shards so the nightly
+  # sweep stays under it (scripts/lib/agent-evals-scope.test.mjs checks).
   kei-gemini-flash:
     backend: kei
     kei_model_profile: gemini-flash
     concurrency: 2
     run_timeout_seconds: 1800
-    shard_runs: 8
+    # Shard size: a hosted model: 48 runs per nightly shard (16 x the nightly scale 3) at 2 slots fit the 110-minute job.
+    shard_runs: 16
     temperature: 0
     seed: 42
   kei-bedrock-qwen3-coder:
@@ -63,7 +66,8 @@ profiles:
     kei_model_profile: qwen3-coder-480b
     concurrency: 2
     run_timeout_seconds: 1800
-    shard_runs: 8
+    # Shard size: a hosted model: 48 runs per nightly shard at 2 slots fit the 110-minute job.
+    shard_runs: 16
     temperature: 0
     seed: 42
   kei-glm-5.3-flash:
@@ -71,7 +75,8 @@ profiles:
     kei_model_profile: glm-5.3-flash
     concurrency: 2
     run_timeout_seconds: 1800
-    shard_runs: 8
+    # Shard size: 36 runs per nightly shard at 2 slots (~0.6-1.5 runs/min) fit the 110-minute job.
+    shard_runs: 12
     temperature: 0
     seed: 42
     thinking: true

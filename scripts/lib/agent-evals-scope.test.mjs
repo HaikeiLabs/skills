@@ -181,3 +181,29 @@ test('scope: suites that fit keep the existing packing with no case spec', async
     ['skills/a', undefined], ['skills/b skills/c', undefined],
   ]);
 });
+
+// GitHub refuses a matrix of more than 256 jobs: the eval job is then never
+// created and every shard is reported missing. Run the real scope step over
+// this repository's suites and profiles, as the nightly sweep does.
+test('scope: the nightly sweep over the shipped profiles stays within GitHub\'s 256-job matrix', async () => {
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/agent-evals.yaml'), 'utf8');
+  const profiles = JSON.parse(workflow.match(/^  EVAL_PROFILES: '(.+)'$/m)[1]);
+  const out = { outputs: {}, failed: null };
+  const saved = { ...process.env };
+  try {
+    Object.assign(process.env, {
+      EVAL_KIND: 'skill', EVAL_SUITES: 'skills/*', EVAL_GLOBAL_PATHS: '',
+      GITHUB_WORKFLOW_REF: 'HaikeiLabs/skills/.github/workflows/agent-evals.yaml@refs/heads/main',
+      REPO_DIR: root, BASE_SHA: '', HEAD_SHA: '', EVENT_NAME: 'schedule', TUNING: 'false', SKIP_LONG: 'false',
+      EVAL_PROFILES: JSON.stringify(profiles), EVAL_REPEATS: '3', EVAL_SHARD_RUNS: '30', EVAL_SHARD_SCALE: '3',
+    });
+    const core = { setOutput: (k, v) => { out.outputs[k] = v; }, setFailed: (m) => { out.failed = m; }, info: () => {} };
+    await new AsyncFunction('github', 'context', 'core', 'require', scopeScript())({}, {}, core, createRequire(import.meta.url));
+  } finally {
+    process.env = saved;
+  }
+  assert.equal(out.failed, null);
+  const jobs = JSON.parse(out.outputs.matrix).include;
+  assert.ok(jobs.length > 0);
+  assert.ok(jobs.length <= 256, `the nightly matrix has ${jobs.length} jobs; GitHub creates at most 256`);
+});
