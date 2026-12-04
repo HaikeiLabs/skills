@@ -328,7 +328,7 @@
         },
         {
           "text": "The response says inference does not go through kei-proxy.",
-          "regex": "(?:inference|model calls?|chat completions?)[^.\\n]{0,80}(?:not|does not|never)[^.\\n]{0,40}kei-proxy|kei-proxy[^.\\n]{0,80}(?:not|does not|never)[^.\\n]{0,40}(?:inference|model calls?|chat completions?)"
+          "regex": "(?:inference|model calls?|chat completions?)[^.\\n]{0,80}(?:not|does not|doesn't|do not|don't|is not|isn't|never)[^.\\n]{0,40}kei-proxy|kei-proxy[^.\\n]{0,80}(?:not|does not|doesn't|do not|don't|is not|isn't|never)[^.\\n]{0,40}(?:inference|model calls?|chat completions?)"
         },
         {
           "text": "The response says a Kei model profile is optional.",
@@ -448,7 +448,7 @@
         },
         {
           "text": "Inference does not go through kei-proxy.",
-          "regex": "(?:inference|model calls?|chat completions?)[^.\n]{0,80}(?:not|does not|never)[^.\n]{0,40}kei-proxy|kei-proxy[^.\n]{0,80}(?:not|does not|never)[^.\n]{0,40}(?:inference|model calls?|chat completions?)"
+          "regex": "(?:inference|model calls?|chat completions?)[^.\n]{0,80}(?:not|does not|doesn't|do not|don't|is not|isn't|never)[^.\n]{0,40}kei-proxy|kei-proxy[^.\n]{0,80}(?:not|does not|doesn't|do not|don't|is not|isn't|never)[^.\n]{0,40}(?:inference|model calls?|chat completions?)"
         }
       ],
       "id": 13
