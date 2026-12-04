@@ -103,15 +103,18 @@ model routes, and the protected routes:
 **The harness side: the agentware socket client.** Set
 `KEI_RUNTIME_SOCKET_PATH` in the harness's environment and, at startup:
 
-Register tools over the socket with `ToolSpec` (`POST /v1/tools:register`).
+1. **Register the tools before serving**, in one of two ways. Name both
+   when you explain startup:
+   - **Control-plane sync**: `sync_tool_manifest` (Python),
+     `syncToolManifest` (TypeScript) or `toolsync.Sync` (Go). It `PUT`s the
+     protected tools to the control plane with the runtime token and
+     **refuses an empty manifest** (that PUT would unregister every tool).
+   - **Socket registration**: send typed `ToolSpec` declarations to the
+     daemon with `POST /v1/tools:register`: `register_tool_specs` (Python),
+     `registerToolSpecs` (TypeScript) or `toolsync.SocketRegistrar` (Go).
 
-1. **Sync the tool manifest before serving**: `sync_tool_manifest`
-   (Python), `syncToolManifest` (TypeScript) or `toolsync.Sync` (Go). It
-   `PUT`s the protected tools to the control plane with the runtime token and
-   **refuses an empty manifest** (that PUT would unregister every tool). A
-   failed sync means the harness does not serve.
-   You can also register tools over the socket with `ToolSpec`
-   (`POST /v1/tools:register`). See `agentware-sdk` for the APIs.
+   A failed sync or registration means the harness does not serve. See
+   `agentware-sdk` for the full APIs.
 2. **Pick the client with the selector**: `select_authorization_client` /
    `selectAuthorizationClient` / `runtimesocket.SelectAuthorizationClient`.
    With a socket configured it returns the socket client, which opens a
