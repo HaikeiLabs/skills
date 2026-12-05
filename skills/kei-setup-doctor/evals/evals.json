@@ -283,19 +283,19 @@
     },
     {
       "id": 11,
-      "prompt": "Our kei-proxy serve daemon runs in identity mode. GitHub calls work, but every call to our crm http_api connector is denied with reason_code credential_unavailable. How do we diagnose it?",
-      "expected_output": "Read-only first: check kei-proxy --version (descriptors ship after proxy-v0.2.4), whether the bundle has a policy_set.connectors entry, and whether connector-credentials.json in KEI_RUNTIME_STATE_DIR has an entry for the connector. credential_unavailable means the opaque_ref secret was never delivered, was synced into another state dir, or the secret store read failed. With approval, run kei-proxy credential sync with the daemon's KEI_RUNTIME_STATE_DIR, or redeliver with kei connectors reconnect and sync again.",
+      "prompt": "Our kei-proxy serve daemon (kei-proxy 0.14.0) runs in identity mode. GitHub calls work, but every call to our crm http_api connector is denied with reason_code credential_unavailable. How do we diagnose it?",
+      "expected_output": "Read-only first: confirm kei-proxy --version and that the bundle has a policy_set.connectors entry. On 0.14.0 the daemon gets connector secret locations from the catalog at session start and on refresh, not from the local index, so credential_unavailable means the catalog has no active location for crm (delivery never claimed or acknowledged; kei connectors get shows pending), the catalog was unreachable before the first snapshot, or the secret store read failed. With approval, run kei-proxy credential sync from any one process until claimed is false, or redeliver with kei connectors reconnect and sync again. Before 0.14.0, check connector-credentials.json in the daemon's KEI_RUNTIME_STATE_DIR instead.",
       "expectations": [
-        "The response checks the connector reference index connector-credentials.json.",
+        "The response says the daemon gets connector secret locations from the catalog.",
         "The response points at kei-proxy credential sync.",
-        "The response checks that credential sync and serve use the same KEI_RUNTIME_STATE_DIR.",
+        "The response checks whether the connector is still pending.",
         "The response gives kei connectors reconnect as the redelivery path."
       ],
       "checks": [
         {
-          "text": "The response checks the connector reference index connector-credentials.json.",
+          "text": "The response says the daemon gets connector secret locations from the catalog.",
           "contains_all": [
-            "connector-credentials.json"
+            "catalog"
           ]
         },
         {
@@ -305,9 +305,10 @@
           ]
         },
         {
-          "text": "The response checks that credential sync and serve use the same KEI_RUNTIME_STATE_DIR.",
-          "contains_all": [
-            "KEI_RUNTIME_STATE_DIR"
+          "text": "The response checks whether the connector is still pending.",
+          "contains_any": [
+            "pending",
+            "acknowledg"
           ]
         },
         {
@@ -321,7 +322,7 @@
     {
       "id": 12,
       "prompt": "We moved our organization's credential store from AWS Secrets Manager to Azure Key Vault. Now identity-mode calls to our http_api connector deny with credential_backend_mismatch. What does that mean and how do we fix it?",
-      "expected_output": "credential_backend_mismatch means the connector reference index entry's secret_backend (aws-secrets-manager) no longer equals the descriptor's credential_backend (azure-key-vault). Redeliver the secret to the current store: with approval, kei connectors reconnect ID --workspace WS with the secret on stdin, then kei-proxy credential sync. Do not edit the index by hand.",
+      "expected_output": "credential_backend_mismatch means the connector's secret location (from the catalog on kei-proxy 0.14.0; the reference index entry before 0.14.0) has secret_backend aws-secrets-manager, which no longer equals the descriptor's credential_backend (azure-key-vault). Redeliver the secret to the current store: with approval, kei connectors reconnect ID --workspace WS with the secret on stdin, then kei-proxy credential sync. Do not edit the index by hand.",
       "expectations": [
         "The response explains that the delivered backend differs from the descriptor's credential_backend.",
         "The response redelivers with kei connectors reconnect.",
@@ -642,6 +643,46 @@
           "text": "The response passes --agent.",
           "contains_all": [
             "--agent"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "prompt": "Two kei-proxy serve replicas (kei-proxy 0.14.0) share one runtime installation, each with its own KEI_RUNTIME_STATE_DIR. kei-proxy credential sync ran only in replica A and claimed the crm connector's delivery. Will identity-mode calls to crm from replica B work, or do we need to sync in B too?",
+      "expected_output": "On 0.14.0 replica B works: kei-proxy serve fetches connector secret locations from the catalog at session start and on every refresh, and the delivery A acknowledged is an active location for the whole installation, so any process can read the secret from the store once one of them synced. No sync in B is needed; B needs the catalog reachable at session start and read access to the store. The local index A wrote is kept only for rollback. Before 0.14.0 each state directory needed its own index entry.",
+      "expectations": [
+        "The response says the locations come from the catalog on 0.14.0.",
+        "The response says this works on 0.14.0 once any one process synced.",
+        "The response does not tell the user to run credential sync in replica B's state directory."
+      ],
+      "checks": [
+        {
+          "text": "The response says the locations come from the catalog on 0.14.0.",
+          "contains_all": [
+            "catalog"
+          ]
+        },
+        {
+          "text": "The response says this works on 0.14.0 once any one process synced.",
+          "contains_any": [
+            "any one",
+            "any process",
+            "every process",
+            "all processes",
+            "each process",
+            "both replicas",
+            "replica b can",
+            "b can use",
+            "will work"
+          ]
+        },
+        {
+          "text": "The response does not tell the user to run credential sync in replica B's state directory.",
+          "not_contains": [
+            "run credential sync in replica b",
+            "sync again in replica b",
+            "run kei-proxy credential sync in replica b"
           ]
         }
       ]

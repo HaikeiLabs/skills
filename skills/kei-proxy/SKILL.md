@@ -439,15 +439,36 @@ that leaves the daemon; no socket route ever writes it to disk or a log.
 Connector availability depends on the bundle and the installed runtime. A v2
 bundle can carry a non-secret descriptor per active connector in
 `policy_set.connectors`; the daemon looks up the descriptor's
-  `kei://connectors/<id>/<field>` reference in the connector reference index
-  that `kei-proxy credential sync` wrote, checks that the index's backend
-  equals the descriptor's `credential_backend`, and reads the secret from the
-  tenant secret store (AWS Secrets Manager or Azure Key Vault) with the
-  runtime's own cloud identity. The value goes only on the provider request
-  (for `http_api`, the `credential_injection` header). `kei://connectors`
-  references on supported runtime routes use the same secret lookup. Verify exact
-capabilities against the installed `kei-proxy` release and the bundle provided
-to that installation.
+`kei://connectors/<id>/<field>` reference in its connector secret location
+snapshot, checks that the location's `secret_backend` equals the descriptor's
+`credential_backend`, and reads the secret from the tenant secret store (AWS
+Secrets Manager or Azure Key Vault) with the runtime's own cloud identity. The
+value goes only on the provider request (for `http_api`, the
+`credential_injection` header). `kei://connectors` references on supported
+runtime routes use the same secret lookup. Verify exact capabilities against
+the installed `kei-proxy` release and the bundle provided to that installation.
+
+From kei-proxy 0.14.0, `kei-proxy serve` fetches connector secret locations
+from the catalog (`GET /api/v1/runtime/connector-credential-locations`, with
+the runtime token) at session start and on every cache refresh, and keeps
+them in memory only. Each location has `connector_id`, `field`,
+`credential_source` (`delivered` or `reference`), `secret_backend`,
+`secret_ref`, and `generation` for a delivered one. Only active generations
+are listed. Reads no longer depend on the local index
+(`<state_dir>/connector-credentials.json`), so every process sharing one
+installation can use a connector once any one of them ran `kei-proxy
+credential sync`. `credential sync` is still the only writer to the store and
+still writes the index, kept only for rollback. If the catalog is unreachable
+before the first snapshot, the connector is unavailable; a later failed
+refresh keeps the previous snapshot and cached values. A new generation or
+`secret_ref` in a refresh drops the cached value, so rotation reaches every
+process within one refresh. An external ref is matched by connector, field and
+backend; the bundle's `credential_ref` stays `kei://connectors/<id>/<field>`.
+
+Before 0.14.0, the daemon looked the reference up in the connector reference
+index that `kei-proxy credential sync` wrote into its own
+`KEI_RUNTIME_STATE_DIR`, so only the process (or state directory) that ran
+sync could use the connector.
 
 For an `opaque_ref` connector in identity mode, verify the installed
 `kei-proxy` version and the active policy bundle together before relying on
@@ -468,8 +489,8 @@ no fallback to the catalog):
 | `credential_source_not_supported` | The bundle has no descriptors and the connector is not a session OAuth provider, or the descriptor is `oauth` with a shared account |
 | `descriptor_invalid` | The routed connector has no descriptor, or its descriptor fails the contract (including a capability this runtime's contracts version does not know) |
 | `account_model_not_supported` | `account_model: domain_delegation`, not executed yet |
-| `credential_unavailable` | The secret was never delivered to this runtime, `credential sync` has not run, or the secret store read failed or timed out |
-| `credential_backend_mismatch` | The index entry's backend differs from the descriptor's `credential_backend`, or the reference names another connector or field |
+| `credential_unavailable` | The catalog has no active location for that connector and field (never delivered, delivery not acknowledged, or no external ref), no snapshot was loaded because the catalog was unreachable at the first session start, or the secret store read failed or timed out. Before 0.14.0: no index entry on this host |
+| `credential_backend_mismatch` | The location's `secret_backend` differs from the descriptor's `credential_backend`, or a delivered `secret_ref` names another connector or field. Before 0.14.0: the index entry's backend |
 | `provider_error` | The provider response contained the credential, so the result is withheld |
 
 A harness treats every one of these as a deny for that call. To diagnose
