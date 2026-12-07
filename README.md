@@ -116,10 +116,10 @@ pi install -l git:github.com/HaikeiLabs/skills
 pi list
 ```
 
-For Pi tool calls that Kei checks, install the separate adapter package too:
-`pi install git:github.com/HaikeiLabs/kei-lime-pi`. See
-[`kei-pi-setup`](skills/kei-pi-setup/SKILL.md) for runtime and policy
-requirements. Skills and adapter packages are separate; installing either does
+For Pi tool calls that Kei checks, install the separate adapter package
+(`kei-lime-pi`) too. It is a release download, not a GitHub package. See
+[`kei-pi-setup`](skills/kei-pi-setup/SKILL.md) for
+the install commands and the runtime and policy requirements. Skills and adapter packages are separate; installing either does
 not grant policy permissions.
 
 ### Cursor

@@ -212,7 +212,7 @@ Installing Codex next to Claude Code on the same machine? Just run
 |---|---|
 | You built a custom SDK harness | `kei harness add --kind custom [--installation ID] [--agent ID]` |
 | Claude Code / Codex / OpenCode on a workstation | `kei harness sync` (no `add` needed) |
-| Pi on a workstation | Install the Kei extension: `pi install git:github.com/HaikeiLabs/skills` and `pi install git:github.com/HaikeiLabs/kei-lime-pi` (no `add`, no `sync`) |
+| Pi on a workstation | Install the skills with `pi install git:github.com/HaikeiLabs/skills` and the Kei extension from its release download, with the commands in `kei-pi-setup` (no `add`, no `sync`) |
 
 **Pi's calls are checked through an extension, not by sync.** The kei-lime-pi extension
 (`@haikeilabs/kei-lime-pi`) sends Pi's `read`, `write`, `edit` and `bash`

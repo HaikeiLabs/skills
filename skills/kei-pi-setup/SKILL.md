@@ -97,26 +97,49 @@ deprecated; do not use them. Confirm a rule with
 
 - `HaikeiLabs/skills` installs the agent instructions. It does not install the
   Pi adapter or grant access.
-- `HaikeiLabs/kei-lime-pi` installs the Pi extension. It does not create a
+- `kei-lime-pi` installs the Pi extension. It does not create a
   runtime installation, connector binding, tool plan, or permission.
 
 Installing the packages does not itself grant policy permission; an active
 policy must separately authorize the operation. Tell users this when giving
-setup instructions. Install both from GitHub with Pi's package manager:
+setup instructions. Install the skills from GitHub and the adapter from its
+release download. Always give the checksum step with the download:
 
 ```sh
 pi install git:github.com/HaikeiLabs/skills
-pi install git:github.com/HaikeiLabs/kei-lime-pi
+
+( set -e
+  version=0.1.4
+  dir="$HOME/.local/share/kei-lime-pi/$version"
+  file="haikeilabs-kei-lime-pi-$version.tgz"
+  url="https://kei-cli-releases.s3.us-east-1.amazonaws.com/kei-lime-pi/$version"
+  mkdir -p "$dir"
+  cd "$dir"
+  curl -fsSLO "$url/$file"
+  curl -fsSLO "$url/$file.sha256"
+  shasum -a 256 -c "$file.sha256"
+  tar -xzf "$file" --strip-components=1
+  pi install "$dir" )
+
 pi list
 ```
 
-Use `pi install -l ...` to store either package in the current project's
-`.pi/settings.json` instead of user settings. For a temporary test without
-changing settings, use `pi -e git:github.com/HaikeiLabs/kei-lime-pi`. Pi loads
-package extensions on startup; restart Pi or use `/reload` after installation.
-The adapter is a trusted extension with full Pi-user permissions. Review its
-source before installing it. Do not install from npm; the supported package
-source is the GitHub repository.
+Pi loads the adapter from that folder, so keep the folder. Use `pi install -l`
+to store either package in the current project's `.pi/settings.json` instead of
+user settings; for the adapter, run
+`pi install -l "$HOME/.local/share/kei-lime-pi/<VERSION>"` from the project
+folder instead of the last command in the parentheses. For a temporary test
+without changing settings, leave out that last command and run
+`pi -e "$HOME/.local/share/kei-lime-pi/<VERSION>"`.
+
+To update the adapter, run
+`pi remove "$HOME/.local/share/kei-lime-pi/<OLD_VERSION>"`, then the install
+commands with the new version. `pi update` does not update it.
+
+Pi loads package extensions on startup; restart Pi or use `/reload` after
+installation. The adapter is a trusted extension with full Pi-user permissions.
+Review the extracted source before installing it. Do not install the adapter
+from npm or GitHub; the supported source is the release download.
 
 ## Runtime prerequisite
 

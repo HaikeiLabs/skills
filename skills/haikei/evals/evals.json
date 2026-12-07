@@ -183,7 +183,7 @@
     {
       "id": 7,
       "prompt": "Set up Kei's Pi integration on my workstation. Which skill covers installing the Pi adapter and what should happen to the runtime token?",
-      "expected_output": "Routes to kei-pi-setup. Install the skills and kei-lime-pi packages with Pi's Git package manager; keep KEI_RUNTIME_TOKEN in the runtime daemon and use the owner-only Unix socket.",
+      "expected_output": "Routes to kei-pi-setup. Install the skills from GitHub and the kei-lime-pi adapter from its release download; keep KEI_RUNTIME_TOKEN in the runtime daemon and use the owner-only Unix socket.",
       "expectations": [
         "The response routes Pi adapter setup to kei-pi-setup.",
         "The response names kei-lime-pi as the Pi adapter package.",
