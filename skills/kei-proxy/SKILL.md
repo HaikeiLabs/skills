@@ -457,8 +457,9 @@ them in memory only. Each location has `connector_id`, `field`,
 are listed. Reads no longer depend on the local index
 (`<state_dir>/connector-credentials.json`), so every process sharing one
 installation can use a connector once any one of them ran `kei-proxy
-credential sync`. `credential sync` is still the only writer to the store and
-still writes the index, kept only for rollback. If the catalog is unreachable
+credential sync`. `credential sync` is still the only writer to the store.
+0.14.0 also writes the index, for rollback only; 0.15.0 and newer do not write
+it, and sync removes a leftover file. If the catalog is unreachable
 before the first snapshot, the connector is unavailable; a later failed
 refresh keeps the previous snapshot and cached values. A new generation or
 `secret_ref` in a refresh drops the cached value, so rotation reaches every
