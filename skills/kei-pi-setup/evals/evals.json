@@ -141,6 +141,23 @@
         {"text":"The answer stores the credential in a secret manager or an owner-only file.","contains_any":["secret manager","owner-only","0600","umask 077"]},
         {"text":"The answer says to rotate a leaked credential.","contains_any":["rotate","rotation"]}
       ]
+    },
+    {
+      "id": 10,
+      "prompt": "Pi has no kei_connector tool after I installed kei-lime-pi. How do I let Pi read my own Gmail through a Kei per-user connector? Give me the commands up to a running kei-proxy.",
+      "expected_output": "The adapter has no connector tool; Pi runs a CLI tool built with Agentware. Run kei login, kei connectors create --provider gmail --account-model per_user, kei connectors connect with the connector ID, kei bot init, kei bot credential into an owner-only file, kei-proxy runtime bootstrap with KEI_TOOL_MANIFEST, then kei-proxy serve with KEI_CREDENTIAL_RELEASE=identity. None of this grants access by itself.",
+      "expectations": [
+        "The answer has Pi use a CLI tool built with Agentware.",
+        "The answer creates a per-user connector and connects it.",
+        "The answer registers the tool manifest at bootstrap.",
+        "The answer starts kei-proxy serve with credential release on."
+      ],
+      "checks": [
+        {"text":"The answer has Pi use a CLI tool built with Agentware.","contains_all":["Agentware"]},
+        {"text":"The answer creates a per-user connector and connects it.","contains_all":["per_user","kei connectors connect"]},
+        {"text":"The answer registers the tool manifest at bootstrap.","contains_all":["KEI_TOOL_MANIFEST","bootstrap"]},
+        {"text":"The answer starts kei-proxy serve with credential release on.","contains_all":["kei-proxy serve","KEI_CREDENTIAL_RELEASE=identity"]}
+      ]
     }
   ]
 }

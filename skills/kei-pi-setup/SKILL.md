@@ -1,6 +1,6 @@
 ---
 name: kei-pi-setup
-description: "Install and configure Kei's Pi adapter (`kei-lime-pi`), connect Pi to the local `kei-proxy` Unix socket, recommend a starter policy set (`shell:kei`, `shell:kei-proxy`, read-only shell basics, `tool:pi.read`) and create only the rows the user accepts, use existing `shell:` policies for Pi Bash, and verify fail-closed behavior. Use when setting up or updating Pi for Kei, choosing Pi's first policies, installing the Pi package, checking whether Pi calls use the daemon, asking about Pi Bash policy and audit behavior, or asking what the runtime credential is (a signing key? shared or one per agent?). For generic Claude Code/Codex/OpenCode setup use `kei-harness-setup`; for creating or bootstrapping the runtime use `kei-runtime-setup`."
+description: "Install and configure Kei's Pi adapter (`kei-lime-pi`), connect Pi to the local `kei-proxy` Unix socket, recommend a starter policy set (`shell:kei`, `shell:kei-proxy`, read-only shell basics, `tool:pi.read`) and create only the rows the user accepts, use existing `shell:` policies for Pi Bash, and verify fail-closed behavior. Use when setting up or updating Pi for Kei, choosing Pi's first policies, installing the Pi package, checking whether Pi calls use the daemon, asking about Pi Bash policy and audit behavior, asking what the runtime credential is (a signing key? shared or one per agent?), or using a per-user connector such as Gmail from Pi. For generic Claude Code/Codex/OpenCode setup use `kei-harness-setup`; for creating or bootstrapping the runtime use `kei-runtime-setup`."
 ---
 
 # Set up Pi with Kei
@@ -30,6 +30,8 @@ contract; do not infer support from a policy or tool row alone.
 - The runtime credential (`KEI_RUNTIME_TOKEN`) identifies one runtime
   installation to Kei, like an ID badge. It is not a signing key, a Google
   login or a provider password. See "The runtime credential".
+- The adapter has no Kei connector tool. Pi uses a connector through a CLI tool
+  built with Agentware. See "Connector tools".
 - Before setting Pi up, show the user the recommended starter policies below
   and ask which to create. Create only the ones they accept.
 
@@ -236,9 +238,18 @@ OS sandbox. Do not add a broad `tool:pi.bash` permit as a substitute for a
 
 ### Connector tools
 
-The adapter has no tool that calls Kei connectors. A missing connector tool is a
-tooling limit, not a policy decision. Do not work around it with another CLI or
-a direct provider call.
+The adapter registers no tool for Kei connectors. To use one, such as a
+per-user Gmail connector, Pi runs a CLI tool built with Agentware through
+`bash`. That tool asks `kei-proxy` over the local socket for a decision and the
+provider credential, then calls the provider. Pi gets only the tool's output.
+
+A `shell:` permit for the CLI does not grant the connector, and connecting the
+account or registering the tool grants no access either. A missing connector
+tool is a tooling limit, not a policy decision. Do not work around it with
+another CLI or a direct provider call.
+
+For the steps from `kei login` to `kei-proxy serve`, read
+[references/per-user-connector.md](references/per-user-connector.md).
 
 ### Unsupported tools
 
@@ -265,6 +276,8 @@ the project-scoped entries.
 5. For Bash, test one permitted command, a compound line with one denied
    command, and unsupported syntax such as `$(...)`. Confirm denied calls do not execute and audit
    records contain a digest rather than raw command text.
+6. For connector tests, use a disposable read. Verify the decision in
+   redacted audit metadata; do not log credentials or provider payloads.
 
 Installing packages is not proof that Pi calls are checked. Do not claim
 success until the extension has been loaded and a denied operation has been
@@ -274,10 +287,16 @@ observed before execution.
 
 - **The extension is missing:** check `pi list`, project trust for a project
   install, then restart Pi or run `/reload`.
-- **`kei_connector` is missing:** the adapter no longer has it.
+- **`kei_connector` is missing:** the adapter no longer has it. See "Connector
+  tools".
 - **Runtime socket unavailable:** verify `kei-proxy serve` is running as the
   same OS user and that `KEI_RUNTIME_SOCKET_PATH` points to its socket. Do not
   expose the runtime token to Pi as a workaround.
+- **A connector tool gets no credential:** check that bootstrap registered the
+  tool, that `kei-proxy serve` runs with `KEI_CREDENTIAL_RELEASE=identity`, and
+  that the person who connected the account also created the installation's
+  current credential. `connector_not_named` means that the permit does not name
+  the connector.
 - **Bash reports `unsupported_shell_syntax`:** rewrite the command without the
   unsupported syntax, if that keeps its meaning. With `kei-proxy` older than
   0.4.0, compound commands are unsupported too; run `kei upgrade`. Do not retry
@@ -313,7 +332,8 @@ kei-proxy policy show
 - The starter set is a recommendation, not a default: nothing is created until
   the user accepts it. Standing policies cannot be limited to Pi, and the
   current runtime cannot narrow `tool:pi.read` to a path.
-- The adapter has no tool that calls Kei connectors.
+- Pi has no native connector tool. A CLI tool receives the connector credential
+  from `kei-proxy`; Pi does not.
 - For general harness setup use `kei-harness-setup`; for runtime installation,
   credential delivery, or bootstrap use `kei-runtime-setup` and `kei-cli`.
 - Source of truth: `HaikeiLabs/kei-lime-pi` README and code, Pi's package and
