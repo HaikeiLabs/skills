@@ -602,10 +602,11 @@ explicitly open. Idle sessions are reaped after `KEI_SESSION_IDLE_TTL`
    kei-proxy 0.14.0, `kei-proxy serve` gets connector secret locations from
    the catalog at session start and on every refresh (in memory only), so
    every process sharing the installation can use the connector once one of
-   them synced it, whatever its `KEI_RUNTIME_STATE_DIR`. Sync still writes the
-   connector reference index (`connector-credentials.json` in the state
-   directory), but only for rollback. The runtime's cloud identity must be
-   able to read the secret (AWS Secrets Manager or Azure Key Vault), and
+   them synced it, whatever its `KEI_RUNTIME_STATE_DIR`. On 0.14.0, sync
+   still writes the connector reference index (`connector-credentials.json` in
+   the state directory), for rollback only; on 0.15.0 and newer it does not
+   write the index and removes a leftover file. The runtime's cloud identity
+   must be able to read the secret (AWS Secrets Manager or Azure Key Vault), and
    `kei-proxy serve` must reach the catalog at its first session start.
    Before 0.14.0, the daemon read the index, so `credential sync` had to run
    with the same `KEI_RUNTIME_STATE_DIR` as `kei-proxy serve` on every host.
