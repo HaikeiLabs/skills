@@ -22,8 +22,9 @@ contract; do not infer support from a policy or tool row alone.
 - The raw command text is not stored or logged.
 - Pi Bash uses existing `shell:` policies, not a broad `tool:pi.bash` grant. If
   asked whether to grant `tool:pi.bash`, explicitly say no: use a `shell:` rule
-  instead. It requires `kei-proxy` 0.2.4 or later. Compound or unsupported
-  syntax is denied before execution. State explicitly that raw command text is
+  instead. It requires `kei-proxy` 0.2.4 or later. From 0.4.0, commands joined
+  with `&&`, `||`, `;` or `|` are checked one by one. Unsupported syntax is
+  denied before execution. State explicitly that raw command text is
   **not stored or logged** in the audit; the audit retains the SHA-256 argument
   digest. Do not rely on saying only that a digest is retained.
 - The runtime credential (`KEI_RUNTIME_TOKEN`) identifies one runtime
@@ -60,7 +61,7 @@ Tell the user these things when you present the set:
   lets the agent change policies, including its own.
 - **A `shell:` row is an argv prefix.** `shell:git status` permits
   `git status --short` but not `git push`. `shell:cat` reads any file the OS
-  user can read. One simple command is evaluated at a time.
+  user can read. In a compound line, each command needs its own match.
 - **`shell:*` and `tool:pi.bash` never permit a shell call.** Only a literal
   `shell:` prefix can, so do not offer either one as a shortcut.
 - **`tool:pi.read` is decided by tool name.** The runtime records the file's
@@ -186,11 +187,17 @@ local file access.
 
 **Short answer:** Pi Bash uses existing v2 `shell:` argv-prefix policies with
 harness kind `pi`, not a broad `tool:pi.bash` permission. Pi Bash requires
-`kei-proxy` 0.2.4 or later. Only one simple command in a restricted grammar is
-supported; compound commands and unsupported syntax are denied before execution.
+`kei-proxy` 0.2.4 or later. From 0.4.0, commands joined with `&&`, `||`, `;` or
+`|` are split, and each one is checked; older versions deny them. One denied
+command denies the whole line. If none is denied but one matches no policy, the
+whole line is unmatched and defers to Pi's own decision. Unsupported syntax is
+denied before execution: expansion and substitution (`$VAR`, `$(...)`), globs,
+subshells, background `&`, and redirects other than `2>&1` and output to
+`/dev/null`.
 When answering Bash questions, explicitly state all of these facts: existing
 `shell:` policies authorize the command; `kei-proxy` 0.2.4 or later is required;
-compound or unsupported syntax is denied before execution; raw command text is
+joined commands are checked one by one from 0.4.0; unsupported syntax is denied
+before execution; raw command text is
 not stored or logged in audit; and the audit retains the SHA-256 argument digest.
 Do not answer the audit question with only “the audit stores a digest.”
 
@@ -232,8 +239,8 @@ the project-scoped entries.
 4. Test a known-permitted operation and a deliberately unbound operation.
    The denied call must not execute, and a missing daemon, malformed response,
    timeout, stale/invalid bundle, or missing policy must fail closed.
-5. For Bash, test one permitted simple command, an unmatched command, and
-   compound/unsupported syntax. Confirm denied calls do not execute and audit
+5. For Bash, test one permitted command, a compound line with one denied
+   command, and unsupported syntax such as `$(...)`. Confirm denied calls do not execute and audit
    records contain a digest rather than raw command text.
 
 Installing packages is not proof that Pi calls are checked. Do not claim
@@ -248,9 +255,10 @@ observed before execution.
 - **Runtime socket unavailable:** verify `kei-proxy serve` is running as the
   same OS user and that `KEI_RUNTIME_SOCKET_PATH` points to its socket. Do not
   expose the runtime token to Pi as a workaround.
-- **Bash reports unsupported simple-command syntax:** only one supported simple
-  command is evaluated. Remove shell composition or unsupported syntax; do not
-  retry by bypassing the adapter.
+- **Bash reports `unsupported_shell_syntax`:** rewrite the command without the
+  unsupported syntax, if that keeps its meaning. With `kei-proxy` older than
+  0.4.0, compound commands are unsupported too; run `kei upgrade`. Do not retry
+  by bypassing the adapter.
 - **An unrecognized tool is blocked:** this is intentional. Add a reviewed Pi
   executor and runtime registration; do not bypass the gate or call the
   provider directly.
@@ -274,7 +282,7 @@ kei-proxy policy show
 
 ## Realistic usage boundaries
 
-- Pi Bash is limited to the supported simple-command grammar and existing
+- Pi Bash is limited to the supported shell grammar and existing
   `shell:` policies. This is not an OS sandbox for permitted commands. MCP and
   arbitrary Pi extensions remain outside the gate.
 - Policy and runtime registration determine what is allowed; package

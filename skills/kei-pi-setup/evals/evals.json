@@ -66,13 +66,13 @@
     {
       "id": 5,
       "prompt": "What happens to compound or unsupported Pi Bash syntax? Is it denied before Bash executes?",
-      "expected_output": "Only one simple command in the restricted grammar is supported. Compound and unsupported syntax are denied before execution.",
+      "expected_output": "With kei-proxy 0.4.0 or later, commands joined with &&, ||, ; or | are split and checked one by one; one denied command denies the whole line. Unsupported syntax, such as substitution, globs and file redirects, is denied before execution.",
       "expectations": [
-        "The answer says compound syntax is denied.",
+        "The answer says each command in a compound line is checked.",
         "The answer says denial happens before execution."
       ],
       "checks": [
-        {"text":"The answer says compound syntax is denied.","contains_any":["compound","only one simple command","only simple commands"]},
+        {"text":"The answer says each command in a compound line is checked.","contains_any":["one by one","each command","each one","every command","each stage","each part","individually","separately"]},
         {"text":"The answer says denial happens before execution.","contains_any":["before execution","before Bash executes"]}
       ]
     },
