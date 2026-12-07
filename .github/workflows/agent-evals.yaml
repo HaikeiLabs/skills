@@ -109,10 +109,10 @@ env:
   # 1.18.32 (the image's version) has no --standalone flag; dc281eb restores
   # the 1.18-compatible invocation. After merge, re-pin to the merge commit
   # (squash merges do not keep this SHA an ancestor of main).
-  # eeaff9e is skills#190's merge commit: the grader that reads the Kei model
+  # 9cbb4c1 is skills#195's merge commit: the grader that reads the Kei model
   # key by reference (#187) plus the Kei CI profiles, which the skill grader
-  # reads from this pinned checkout.
-  EVAL_RUNNER_REF: "eeaff9ef02d818c6fcf2a4fe8e956404331bbb1c"
+  # reads from this pinned checkout; the Gemini profile sends no seed.
+  EVAL_RUNNER_REF: "9cbb4c1b76604caee9af7afdd2559902e08b2f32"
   # EDIT-END settings
   EVAL_THRESHOLD: "0.90"
   # EV-C1 §3 profile names. The gate runs the backend: kei profiles as a Kei
