@@ -121,7 +121,7 @@ source is the GitHub repository.
 
 Set up the customer-owned runtime on the same machine as Pi using the
 `kei-runtime-setup` and `kei-cli` skills. The installed `kei-proxy` must support
-the tokenless owner-session Unix-socket path and v2 connector invocation.
+the tokenless owner-session Unix-socket path.
 Pi Bash policy support requires `kei-proxy` 0.2.4 or later. Check the daemon
 and bundle with:
 
@@ -206,19 +206,9 @@ OS sandbox. Do not add a broad `tool:pi.bash` permit as a substitute for a
 
 ### Connector tools
 
-The extension registers one Pi tool, `kei_connector`. It accepts the exact
-registered v2 `tool_name` plus that tool's `arguments` and `context`, then:
-
-1. sends the complete operation for `POST /v1/preflight`;
-2. proceeds only with a valid, explicit permit and preflight handle;
-3. obtains the credential via `POST /v1/credentials:release`.
-
-Pi then calls the upstream API directly with the released credential. The
-daemon validates the plan, consumes the handle once, decides policy, and
-resolves the credential. Pi must not call a provider directly without the
-released credential. The tool name and argument and context schemas must
-exactly match the v2 tool plan in the active bundle.
-Connector calls also require an agent binding and a matching policy.
+The adapter has no tool that calls Kei connectors. A missing connector tool is a
+tooling limit, not a policy decision. Do not work around it with another CLI or
+a direct provider call.
 
 ### Unsupported tools
 
@@ -231,15 +221,13 @@ fallback; unsupported calls fail closed. Do not answer only that policy is
 insufficient. Supporting another tool requires a reviewed Pi-side executor plus
 the corresponding runtime registration and policy path. Until one is registered,
 the block stays fail-closed: do not call a provider directly as a fallback for
-the missing tool. Connector-backed work must use the connector flow (preflight,
-credential release, then the provider call with the released credential), not a
-local permit followed by a direct provider call.
+the missing tool.
 
 ## Verify the setup
 
 1. `pi list` shows both packages, or the project `.pi/settings.json` contains
 the project-scoped entries.
-2. Start Pi and confirm the extension loads and `kei_connector` is available.
+2. Start Pi and confirm the extension loads. There is no `kei_connector` tool.
 3. Confirm `kei-proxy policy show` reports an active v2 bundle.
 4. Test a known-permitted operation and a deliberately unbound operation.
    The denied call must not execute, and a missing daemon, malformed response,
@@ -247,8 +235,6 @@ the project-scoped entries.
 5. For Bash, test one permitted simple command, an unmatched command, and
    compound/unsupported syntax. Confirm denied calls do not execute and audit
    records contain a digest rather than raw command text.
-6. For connector tests, use a disposable read. Verify the decision in
-   redacted audit metadata; do not log credentials or provider payloads.
 
 Installing packages is not proof that Pi calls are checked. Do not claim
 success until the extension has been loaded and a denied operation has been
@@ -256,20 +242,18 @@ observed before execution.
 
 ## Troubleshooting
 
-- **`kei_connector` is missing:** check `pi list`, project trust for a project
+- **The extension is missing:** check `pi list`, project trust for a project
   install, then restart Pi or run `/reload`.
+- **`kei_connector` is missing:** the adapter no longer has it.
 - **Runtime socket unavailable:** verify `kei-proxy serve` is running as the
   same OS user and that `KEI_RUNTIME_SOCKET_PATH` points to its socket. Do not
   expose the runtime token to Pi as a workaround.
-- **Connector preflight denies:** verify the exact tool name and schemas, active
-  v2 bundle, connector tool plan, agent binding, and matching policy. The
-  extension cannot manufacture any of them.
 - **Bash reports unsupported simple-command syntax:** only one supported simple
   command is evaluated. Remove shell composition or unsupported syntax; do not
   retry by bypassing the adapter.
 - **An unrecognized tool is blocked:** this is intentional. Add a reviewed Pi
   executor and runtime registration; do not bypass the gate or call the
-  provider without the released credential.
+  provider directly.
 
 ## Validation commands
 
@@ -298,9 +282,7 @@ kei-proxy policy show
 - The starter set is a recommendation, not a default: nothing is created until
   the user accepts it. Standing policies cannot be limited to Pi, and the
   current runtime cannot narrow `tool:pi.read` to a path.
-- Pi receives connector credentials only via the release step and calls the
-  provider directly only with the released credential, never as an ungated
-  fallback.
+- The adapter has no tool that calls Kei connectors.
 - For general harness setup use `kei-harness-setup`; for runtime installation,
   credential delivery, or bootstrap use `kei-runtime-setup` and `kei-cli`.
 - Source of truth: `HaikeiLabs/kei-lime-pi` README and code, Pi's package and
