@@ -36,6 +36,9 @@ The order, start to finish (sections 0–8 below have the commands):
 - **Runtime installation** — Kei's record for the one runtime deployed beside
   that harness (one harness : one runtime installation : one credential,
   `KEI_RUNTIME_TOKEN`). The console page is called **Runtime installations**.
+- **Runtime credential** — identifies that installation to Kei, like an ID
+  badge. It is not a signing key, a provider login or a permission. For shared
+  or separate credentials, see `kei-pi-setup`.
 - **Agent** — an LLM configuration the harness runs (model, system prompt,
   tools).
 

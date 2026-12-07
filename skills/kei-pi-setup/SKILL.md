@@ -1,13 +1,13 @@
 ---
 name: kei-pi-setup
-description: "Install and configure Kei's Pi adapter (`kei-lime-pi`), connect Pi to the local `kei-proxy` Unix socket, recommend a starter policy set (`shell:kei`, `shell:kei-proxy`, read-only shell basics, `tool:pi.read`) and create only the rows the user accepts, use existing `shell:` policies for Pi Bash, and verify fail-closed behavior. Use when setting up or updating Pi for Kei, choosing Pi's first policies, installing the Pi package, checking whether Pi calls use the daemon, or asking about Pi Bash policy and audit behavior. For generic Claude Code/Codex/OpenCode setup use `kei-harness-setup`; for creating or bootstrapping the runtime use `kei-runtime-setup`."
+description: "Install and configure Kei's Pi adapter (`kei-lime-pi`), connect Pi to the local `kei-proxy` Unix socket, recommend a starter policy set (`shell:kei`, `shell:kei-proxy`, read-only shell basics, `tool:pi.read`) and create only the rows the user accepts, use existing `shell:` policies for Pi Bash, and verify fail-closed behavior. Use when setting up or updating Pi for Kei, choosing Pi's first policies, installing the Pi package, checking whether Pi calls use the daemon, asking about Pi Bash policy and audit behavior, or asking what the runtime credential is (a signing key? shared or one per agent?). For generic Claude Code/Codex/OpenCode setup use `kei-harness-setup`; for creating or bootstrapping the runtime use `kei-runtime-setup`."
 ---
 
 # Set up Pi with Kei
 
 Pi uses the `HaikeiLabs/kei-lime-pi` extension package to connect to the
-same-host `kei-proxy` runtime. Pi has no policy engine and never receives the
-runtime credential. Use the package source and its README as the implementation
+same-host `kei-proxy` runtime. Pi has no policy engine and, in the default
+owner mode, never receives the runtime credential. Use the package source and its README as the implementation
 contract; do not infer support from a policy or tool row alone.
 
 ## Quick answers
@@ -26,6 +26,9 @@ contract; do not infer support from a policy or tool row alone.
   syntax is denied before execution. State explicitly that raw command text is
   **not stored or logged** in the audit; the audit retains the SHA-256 argument
   digest. Do not rely on saying only that a digest is retained.
+- The runtime credential (`KEI_RUNTIME_TOKEN`) identifies one runtime
+  installation to Kei, like an ID badge. It is not a signing key, a Google
+  login or a provider password. See "The runtime credential".
 - Before setting Pi up, show the user the recommended starter policies below
   and ask which to create. Create only the ones they accept.
 
@@ -135,6 +138,35 @@ settings, environment, prompt, or project files.** Pi calls only the owner-only
 Unix socket; the daemon holds the credential and binds supported calls to the
 installation-owner session. The socket is a same-OS-user boundary, not a
 process-specific one.
+
+## The runtime credential
+
+People often ask what "the credential" is. Say that it identifies one
+installation to Kei, and that it is not a signing key, a Google login or a
+provider password. It is also not the `kei login` session, which is in the OS
+keychain. Then name the three separate parts:
+
+| Part | What it answers | Who holds it |
+| --- | --- | --- |
+| Provider approval (OAuth) | May Kei reach this account? | Kei's identity service, after the account's owner approves |
+| Runtime credential | Which installation is calling? | `kei-proxy`, from an owner-only file or a secret manager |
+| Policy rule | May this person's agent use this tool? | Kei, which sends the rules to the runtime |
+
+**Shared or separate.** `kei setup` saves one credential in
+`~/.config/kei.yaml` for whatever uses Kei on the machine. Recommend that for
+one person's own workstation. Recommend a separate installation, credential and
+`kei-proxy` per agent when agents need their own audit records or revocation,
+run unattended, or run in their own container or host.
+
+Agentware's `examples/typescript/pi-sdk-runtime` needs the credential too. It
+reads the one `kei setup` saved in `~/.config/kei.yaml` and keeps it in its
+process memory. The `kei-lime-pi` adapter in owner mode does not.
+
+**Handling.** Kei shows the credential once. Pipe it straight into `kei setup`,
+a secret manager or an owner-only file outside any repository. Never put it in
+chat, git, a command argument or Pi's environment, and never read the file that
+holds it. If it leaks, use the `kei-credential-rotation` skill: rotation stops
+the old credential at once.
 
 ## What the adapter checks
 

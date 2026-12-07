@@ -109,6 +109,38 @@
         {"text":"The answer recommends literal shell: prefixes instead.","contains_any":["shell:git","shell:ls","literal","argv prefix","argv-prefix","prefix"]},
         {"text":"The answer says Pi read is permitted with tool:pi.read, not a path: rule.","contains_all":["tool:pi.read","path:"]}
       ]
+    },
+    {
+      "id": 8,
+      "prompt": "I'm setting up Pi with Kei. What is the runtime credential? Is it a signing key or my Google login, and does Agentware's pi-sdk-runtime example need it too?",
+      "expected_output": "It identifies one runtime installation to Kei, like an ID badge. It is not a signing key or a Google login. Provider approval, runtime credential and policy rule are three separate parts. The pi-sdk-runtime example needs it and reads it from ~/.config/kei.yaml, where kei setup saved it.",
+      "expectations": [
+        "The answer says the credential identifies a runtime installation.",
+        "The answer says it is not a signing key.",
+        "The answer separates the credential from the policy rule.",
+        "The answer says pi-sdk-runtime reads the credential from kei.yaml."
+      ],
+      "checks": [
+        {"text":"The answer says the credential identifies a runtime installation.","contains_all":["installation"]},
+        {"text":"The answer says it is not a signing key.","regex":"(?:not|n't|n\u2019t|neither|no)[^.]{0,60}signing key|signing key[^.]{0,40}(?:no\\b|not)"},
+        {"text":"The answer separates the credential from the policy rule.","contains_any":["policy","policies"]},
+        {"text":"The answer says pi-sdk-runtime reads the credential from kei.yaml.","contains_all":["kei.yaml"]}
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "I run two Pi agents with Kei on one machine, and one runs unattended. Should they share a runtime credential? Where do I put it, and what do I do if it leaks?",
+      "expected_output": "Use a separate installation and credential for the unattended agent; a shared credential in ~/.config/kei.yaml suits one person's own workstation. Pipe it once into an owner-only file or a secret manager, never into Pi's environment, chat, git or arguments. If it leaks, rotate it at once; the old one stops immediately.",
+      "expectations": [
+        "The answer recommends a separate credential for the unattended agent.",
+        "The answer stores the credential in a secret manager or an owner-only file.",
+        "The answer says to rotate a leaked credential."
+      ],
+      "checks": [
+        {"text":"The answer recommends a separate credential for the unattended agent.","contains_any":["separate","own installation","own credential","per agent","per-agent"]},
+        {"text":"The answer stores the credential in a secret manager or an owner-only file.","contains_any":["secret manager","owner-only","0600","umask 077"]},
+        {"text":"The answer says to rotate a leaked credential.","contains_any":["rotate","rotation"]}
+      ]
     }
   ]
 }
