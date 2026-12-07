@@ -44,7 +44,8 @@ test('the Kei CI profiles name their Kei profile by model and fix sampling, seed
       return [name, [p.backend, p.keiModelProfile, p.runTimeoutSeconds, p.temperature, p.topP, p.topK, p.seed, p.thinking]];
     }));
   assert.deepEqual(got, {
-    'kei-gemini-flash': ['kei', 'gemini-flash', 1800, 0, undefined, undefined, 42, undefined],
+    // Gemini's OpenAI-compatible endpoint rejects a seed field (HTTP 400).
+    'kei-gemini-flash': ['kei', 'gemini-flash', 1800, 0, undefined, undefined, undefined, undefined],
     'kei-bedrock-qwen3-coder': ['kei', 'qwen3-coder-480b', 1800, 0, undefined, undefined, 42, undefined],
     'kei-glm-5.3-flash': ['kei', 'glm-5.3-flash', 1800, 0, undefined, undefined, 42, true],
     'kei-qwen3.8-27b': ['kei', 'qwen3.8-27b', 1800, 0.6, 0.95, 20, 42, true],
