@@ -241,8 +241,11 @@ kei connectors list --workspace WS
 - Never put `KEI_RUNTIME_TOKEN` in argv, a repo file, a log, or the audit
   trail. Never log or share an enrollment or connect URL.
 - No public `kei-proxy` image or registry exists; do not invent one.
-- Agent creation and organization creation are not CLI operations; existing
-  agents can be moved with `kei agents move`. Use the supported `kei policy`
+- Organization creation is not a CLI operation. A runtime's agent is: the
+  first `kei bot credential` for an installation creates its default agent
+  (or `kei bot init --agent AGENT_ID` reuses one), `kei bot agents add`
+  attaches an existing agent, `kei bot agents list` shows them, and
+  `kei agents move` moves one to another workspace (see `kei-cli`). Use the supported `kei policy`
   commands for ABAC policies; consult `kei help` for the installed surface.
 - Rotating the runtime credential breaks the running runtime at once; plan the
   restart (`kei-credential-rotation`).
