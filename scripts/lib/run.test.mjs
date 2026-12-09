@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeBenchmark } from './benchmark.mjs';
-import { DEFAULT_RUN_TIMEOUT_SECONDS, noAnswer, parseModelProfile, resolveRunTimeoutSeconds, runCommand, runError, stripAnsi,
+import { DEFAULT_RUN_TIMEOUT_SECONDS, noAnswer, parseModelProfile, resolveRunTimeoutSeconds, runCommand, runError, STDERR_TAIL_LINES, stderrTail, stripAnsi,
   timeoutSummary, timingRecord } from './run.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -208,6 +208,26 @@ test('a clean exit with no answer is a failed run, not an error', () => {
   assert.equal(noAnswer({ code: 1, stderr, timedOut: false }, ''), null);
   assert.equal(noAnswer({ code: null, stderr, timedOut: true }, ''), null);
   assert.equal(runError({ code: 2, stderr, timedOut: false }), 'exit 2: → Skill "kei-proxy"');
+});
+
+// opencode prints a provider error as a JSON dump, so its last line is a lone
+// bracket; the reason must name the error, not "]".
+test('a non-zero exit is reported by its last informative stderr line', () => {
+  const stderr = 'Error: AI_APICallError: Bad Request\n{\n  "errors": [\n    "Unknown name \\"seed\\""\n  ]\n}\n]\n';
+  assert.equal(runError({ code: 1, stderr, timedOut: false }), 'exit 1: "Unknown name \\"seed\\""');
+  assert.equal(runError({ code: 1, stderr: ']\n}\n', timedOut: false }), 'exit 1: }');
+});
+
+test('stderrTail keeps the last 20 non-blank lines without colour codes', () => {
+  const lines = Array.from({ length: 30 }, (_, i) => `\u001b[0mline ${i + 1}  `);
+  const tail = stderrTail(`${lines.join('\n\n')}\n`);
+  assert.equal(STDERR_TAIL_LINES, 20);
+  assert.equal(tail.length, 20);
+  assert.equal(tail[0], 'line 11');
+  assert.equal(tail.at(-1), 'line 30');
+  assert.deepEqual(stderrTail('a\nb\nc', 2), ['b', 'c']);
+  assert.deepEqual(stderrTail(''), []);
+  assert.deepEqual(stderrTail(undefined), []);
 });
 
 test('stripAnsi removes colour codes', () => {
