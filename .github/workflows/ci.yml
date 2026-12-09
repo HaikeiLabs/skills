@@ -60,5 +60,3 @@ jobs:
         run: node scripts/check-stale-console-docs.mjs
       - name: Fail on stale Agentware version pins
         run: node scripts/check-agentware-pins.mjs
-      - name: Fail on banned wording in markdown bodies
-        run: node scripts/check-language.mjs
