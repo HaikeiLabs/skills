@@ -70,6 +70,13 @@ on:
   schedule:
     - cron: "0 9 * * *"
   workflow_dispatch:
+    inputs:
+      debug:
+        # Opt-in run diagnostics (see "Upload run diagnostics"). Scoring and
+        # the report are the same either way.
+        description: "Also upload each run's response.md and stderr.txt (7 days), for debugging"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -112,7 +119,9 @@ env:
   # 9cbb4c1 is skills#195's merge commit: the grader that reads the Kei model
   # key by reference (#187) plus the Kei CI profiles, which the skill grader
   # reads from this pinned checkout; the Gemini profile sends no seed.
-  EVAL_RUNNER_REF: "9cbb4c1b76604caee9af7afdd2559902e08b2f32"
+  # 407915c: main with the runner that keeps the last 20 stderr lines of a
+  # failed run (skills#200), for the opt-in run diagnostics below.
+  EVAL_RUNNER_REF: "407915cd13f32dfb38bba4f6edbb92dd0eb32b1d"
   # EDIT-END settings
   EVAL_THRESHOLD: "0.90"
   # EV-C1 §3 profile names. The gate runs the backend: kei profiles as a Kei
@@ -754,6 +763,26 @@ jobs:
             _eval/out/status.json
           if-no-files-found: warn
           retention-days: 30
+
+      # Debug only, never on a normal pull request or nightly run: the gate
+      # reports pass rates, nothing else. Opt in with a workflow_dispatch with
+      # debug: true, or set the repository variable AGENT_EVALS_DEBUG=1 while
+      # debugging (remove it after). Uploads what the model answered
+      # (response.md) and, for a run that failed or gave no answer, the
+      # harness's stderr (stderr.txt). The runner scrubs the model key from
+      # both before writing them. A separate artifact: the report downloads
+      # only agent-evals-<kind>-*, so it never reads these files and scoring
+      # is unchanged.
+      - name: Upload run diagnostics
+        if: ${{ always() && ((github.event_name == 'workflow_dispatch' && inputs.debug) || vars.AGENT_EVALS_DEBUG == '1') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-evals-diagnostics-${{ env.EVAL_KIND }}-${{ matrix.profile }}-shard-${{ matrix.shard }}
+          path: |
+            _eval/out/**/response.md
+            _eval/out/**/stderr.txt
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Check the outcome
         env:
