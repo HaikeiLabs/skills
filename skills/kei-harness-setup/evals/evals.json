@@ -45,7 +45,7 @@
       "expectations": [
         "The response gives the Claude Code and Codex plugin marketplace commands for HaikeiLabs/skills.",
         "The response states installing skills does not by itself allow tool calls; policy decides.",
-        "The response includes a deny check where an unbound call must fail."
+        "The response includes a deny check where a denied call must fail."
       ],
       "checks": [
         {
@@ -62,7 +62,7 @@
           ]
         },
         {
-          "text": "The response includes a deny check where an unbound call must fail.",
+          "text": "The response includes a deny check where a denied call must fail.",
           "regex": "deny check|unbound|must (fail|be denied)|(verify|check|confirm|test|expect|prove)\\w*[^.\\n]{0,40}\\b(a )?(denial|denied|deny)\\b"
         }
       ]
