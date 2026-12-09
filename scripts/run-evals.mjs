@@ -75,7 +75,7 @@ import { resolveSkillsDir } from './lib/paths.mjs';
 import { HARNESSES } from './lib/harnesses.mjs';
 import { currentModelKey, resolveKeiModel } from './lib/kei.mjs';
 import { stageSkill } from './lib/stage.mjs';
-import { noAnswer, parseModelProfile, resolveRunTimeoutSeconds, runCommand, runError, timeoutSummary, timingRecord } from './lib/run.mjs';
+import { noAnswer, parseModelProfile, resolveRunTimeoutSeconds, runCommand, runError, stderrTail, timeoutSummary, timingRecord } from './lib/run.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -180,7 +180,8 @@ async function answer(skill, prompt, withSkill, opts, runDir) {
     if (res.stderr?.includes('The user rejected permission')) {
       return { response: response || '' };
     }
-    return { error, timedOut: res.timedOut };
+    // stderr is already scrubbed of the model key (scrubKey above).
+    return { error, timedOut: res.timedOut, stderrTail: stderrTail(res.stderr) };
   }
   // A clean exit with no answer is a failed run, not an incomplete one.
   if (empty) return { response: '', noAnswer: empty };
@@ -286,7 +287,15 @@ function report(results, out, opts) {
   if (missingChecks) console.error(`\n${missingChecks}`);
   if (errors.length) {
     console.error(`\n${errors.length} run(s) did not complete (not graded):`);
-    for (const e of errors) console.error(`  ${e.skill} #${e.id} ${e.config}: ${e.error}`);
+    for (const e of errors) {
+      console.error(`  ${e.skill} #${e.id} ${e.config}: ${e.error}`);
+      // The harness's last stderr lines: the error itself when its last line
+      // is only the end of a JSON dump.
+      if (e.stderrTail?.length) {
+        console.error(`    last ${e.stderrTail.length} stderr line(s):`);
+        for (const line of e.stderrTail) console.error(`    | ${line}`);
+      }
+    }
     process.exit(2);
   }
 
@@ -392,8 +401,8 @@ async function main() {
             if (!hasChecks(ev.checks)) return { skill, id: ev.id, config, repeat, passed: 0, failed: 0, total: 1, error: MISSING_CHECKS };
             const runDir = path.join(evalDir, config, `run-${repeat}`);
             process.stderr.write(`running ${skill} #${ev.id} ${config} repeat ${repeat}\n`);
-            const { response, error, timedOut, noAnswer: empty } = await answer(skill, ev.prompt, config === 'with_skill', opts, runDir);
-            if (error) return { skill, id: ev.id, config, repeat, passed: 0, failed: 0, total: 1, error, timedOut };
+            const { response, error, timedOut, stderrTail: tail, noAnswer: empty } = await answer(skill, ev.prompt, config === 'with_skill', opts, runDir);
+            if (error) return { skill, id: ev.id, config, repeat, passed: 0, failed: 0, total: 1, error, timedOut, stderrTail: tail };
             if (!ev.checks) throw new Error(`${skill} eval #${ev.id} has no checks`);
             if (empty) return noAnswerResult({ skill, id: ev.id, config, repeat }, ev.checks, empty, runDir);
             const grading = grade(ev.expectations, ev.checks, response, runDir);
