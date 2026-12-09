@@ -1,6 +1,6 @@
 ---
 name: kei-headless-evals
-description: Headless, deterministic evaluation harnesses across the Kei repos. Use when running or extending a TypeScript ingress service's src/eval harness (EvalSuite/EvalCase/EvalTrace/EvalReport, ScriptedBackend, EvalRunner, --backend scripted|agentware, eval/fixtures/*.golden.json) or the agentware evals (python/src/evals, go/evals, typescript/src/evals). Use whenever the task mentions headless evals, golden fixtures, eval suites, eval traces, scripted backends, or agentware runner seams. The agentware backend is intentionally NOT wired yet — do not invent it.
+description: Headless, deterministic evaluation harnesses across the Kei repos. Use when running or extending a TypeScript ingress service's src/eval harness (EvalSuite/EvalCase/EvalTrace/EvalReport, ScriptedBackend, EvalRunner, --backend scripted|agentware, eval/fixtures/*.golden.json) or the agentware evals (python/src/haikeilabs/agentware/evals shipped as the agentware-evals CLI, go/evals, typescript/src/evals), including running a suite exported from the Haikei Playground eval builder (suite.json + model-profiles.yaml) against your own model and rerunning suites after a model switch. Use whenever the task mentions headless evals, golden fixtures, eval suites, eval traces, scripted backends, or agentware runner seams. The agentware backend is intentionally NOT wired yet — do not invent it.
 ---
 
 # Headless evals
@@ -120,13 +120,49 @@ preserve the CI contract.
 
 ## Agentware evals (HaikeiLabs/Agentware)
 
-- Python: `python/src/evals/` (`main.py`, `models.py`, `runner.py`, `cases/{calendar,file_search,general,github}.py`),
-  run with `PYTHONPATH=python/src python3 -m evals.main`. The root `testing/evals/` contains
-  only stale `.pyc` — the live source is `python/src/evals`.
+- Python: `python/src/haikeilabs/agentware/evals/` (`main.py`, `suite.py`, `table.py`,
+  `profiles.py`, `runner.py`, `models.py`, `cases/`). It ships on PyPI as
+  `haikeilabs-agentware[evals]`, which installs the `agentware-evals` command. From a
+  checkout: `cd python && PYTHONPATH=src python3 -m haikeilabs.agentware.evals.main`.
+  The old `python/src/evals/` and root `testing/evals/` paths are gone.
 - Go: `go/evals/` + `go/cmd/evals`.
 - TypeScript: `typescript/src/evals/` (`index.ts`, `models.ts`, `runner.ts`, `main.ts`,
   `cases/{general,file_search}.ts`), run with `node dist/evals/main.js`.
 - Docs: `docs/evals/README.md` and `docs/evals/examples/{ollama_example.py,openai_example.py}`.
+
+These call a real model. The scripted harness above does not, so golden fixtures that
+still pass say nothing about a new model.
+
+### Run a suite exported from the Haikei Playground
+
+The eval builder's export is `suite.json` (`agentware.eval-suite.v1`),
+`model-profiles.yaml` (one `my-model` profile whose `base_url_env` is
+`MY_MODEL_BASE_URL`) and a README.
+
+1. Serve the model behind an OpenAI-compatible API and put its base URL (with `/v1`) in
+   `MY_MODEL_BASE_URL`. The profile names the variable, never the URL.
+2. Set `backend` (`vllm`, `llamacpp`, `ollama`, `lmstudio` or `openai`) and `model` in
+   `model-profiles.yaml`.
+3. Run one case first, then the suite:
+
+```bash
+uvx --from "haikeilabs-agentware[evals]" agentware-evals --suite suite.json \
+  --profiles model-profiles.yaml --model-profile my-model --out ./eval-out \
+  --threshold 0.9 --case <case-id>
+uvx --from "haikeilabs-agentware[evals]" agentware-evals --suite suite.json \
+  --profiles model-profiles.yaml --model-profile my-model --out ./eval-out --threshold 0.9
+```
+
+Results land in `./eval-out` (`benchmark.json`, `benchmark.md`). Exit 0 = every suite at or
+above the threshold, 1 = below it, 2 = the endpoint is unreachable or the profile is
+misconfigured (never scored). `--threshold` defaults to 0.95 when omitted.
+
+### After a model switch
+
+Add a profile for the new model to `model-profiles.yaml` and rerun every suite against it
+with `--model-profile <new profile>` and `--repeats 3`; keep the old profile to compare.
+Do the same after a harness update or when a provider changes the model behind a name.
+To run this on every pull request and nightly across a model matrix, use `kei-eval-ci`.
 
 ## Validation commands
 
@@ -137,6 +173,8 @@ node --experimental-strip-types src/eval/cli.ts --backend scripted --suite eval/
 
 # agentware python evals
 # Run from the HaikeiLabs/Agentware repo: cd python && pytest
+# The eval runner starts and lists its flags (no model needed)
+uvx --from "haikeilabs-agentware[evals]" agentware-evals --help
 ```
 
 ## Realistic usage boundaries
@@ -167,3 +205,5 @@ node --experimental-strip-types src/eval/cli.ts --backend scripted --suite eval/
 - `kei-openai-backends` — the model backends that the agentware evals drive.
 - `agentware-sdk` — the middleware that the future `agentware` eval backend would integrate
   with.
+- `kei-eval-ci` — run these suites in CI across a matrix of model profiles.
+- `test-agents` — write the suite's cases.
