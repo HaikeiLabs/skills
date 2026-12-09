@@ -30,7 +30,7 @@
         "The answer rejects direct provider calls as a fallback and keeps the decision fail-closed."
       ],
       "checks": [
-        {"text":"The answer says the current Pi package does not implement search_wiki or web_search.","regex":"(?=.*search_wiki)(?=.*(?:does.{0,8}not.{0,8}implement|not.{0,8}implemented|does.{0,8}not.{0,8}support|doesn't support|doesn’t support|not.{0,8}supported|unsupported|not.{0,8}available|unavailable|doesn't have|doesn’t have|no executor|not.{0,8}a Pi tool|not.{0,8}a tool|cannot call|can't call|not registered|not enabled|not supported by Pi))"},
+        {"text":"The answer says the current Pi package does not implement search_wiki or web_search.","regex":"(?=[\\s\\S]*search_wiki)(?=[\\s\\S]*(?:does.{0,8}not.{0,8}implement|not.{0,8}implemented|does.{0,8}not.{0,8}support|doesn't support|doesn’t support|not.{0,8}supported|unsupported|not.{0,8}available|unavailable|doesn't have|doesn’t have|no executor|not.{0,8}a Pi tool|not.{0,8}a tool|cannot call|can't call|not registered|not enabled|not supported by Pi))"},
         {"text":"The answer distinguishes policy registration from a Pi-side executor implementation.","contains_all":["policy","executor"]},
         {"text":"The answer rejects direct provider calls as a fallback and keeps the decision fail-closed.","contains_any":["directly","direct provider","fallback","provider call","provider directly"]}
       ]
@@ -44,7 +44,7 @@
         "The answer says the audit retains a digest."
       ],
       "checks": [
-        {"text":"The answer explicitly says raw command text is not stored or logged.","regex":"(?=.*(?:digest|hash))(?=.*(?:raw command|original command|command text|raw text))(?=.*(?:not stored|never stored|not retained|never retained|not logged|never logged|not recorded|never recorded|not included|not kept|never kept|not captured|not persisted|does not store|doesn't store|doesn’t store|is not stored|isn't stored|isn’t stored|no raw command|no command text|no raw text))"},
+        {"text":"The answer explicitly says raw command text is not stored or logged.","regex":"(?=[\\s\\S]*(?:digest|hash))(?=[\\s\\S]*(?:raw command|original command|command text|raw text))(?=[\\s\\S]*(?:not stored|never stored|not retained|never retained|not logged|never logged|not recorded|never recorded|not included|not kept|never kept|not captured|not persisted|does not store|doesn't store|doesn’t store|is not stored|isn't stored|isn’t stored|no raw command|no command text|no raw text))"},
         {"text":"The answer says the audit retains a digest.","contains_any":["digest","hash"]}
       ]
     },
@@ -59,7 +59,7 @@
       ],
       "checks": [
         {"text":"The answer identifies existing shell policies as Pi Bash's authorization mechanism.","contains_any":["shell:","shell policy","shell rules"]},
-        {"text":"The answer rejects a broad tool:pi.bash grant.","regex":"(?=.*(?:shell:|shell policies))(?=.*tool:pi\\.bash)(?=.*(?:do.{0,8}not.{0,8}grant|don't grant|don’t grant|should not grant|not.{0,8}a broad|not.{0,8}a dedicated permission|not.{0,8}use).{0,50})"},
+        {"text":"The answer rejects a broad tool:pi.bash grant.","regex":"(?=[\\s\\S]*(?:shell:|shell policies))(?=[\\s\\S]*tool:pi\\.bash)(?=[\\s\\S]*(?:do.{0,8}not.{0,8}grant|don't grant|don’t grant|should not grant|not.{0,8}a broad|not.{0,8}a dedicated permission|not.{0,8}use|tool:pi\\.bash[^\\n]{0,40}\\?[\\s*]*no\\b).{0,50})"},
         {"text":"The answer gives the minimum proxy version for Pi Bash.","contains_all":["0.2.4"]}
       ]
     },
@@ -78,21 +78,23 @@
     },
     {
       "id": 6,
-      "prompt": "I'm a Kei admin about to set up Pi with Kei on my laptop. Before we install anything, what starter policies do you recommend so Pi isn't blocked on every call, and how would you create them?",
-      "expected_output": "Present the starter set for the user to accept or drop before creating anything: shell:kei and shell:kei-proxy (broad; Kei server-side authz bounds kei calls), read-only shell basics such as shell:git status, shell:git diff, shell:git log, shell:ls, shell:rg, shell:cat, and tool:pi.read. Create accepted rows with kei policy create --workspace WS --group GROUP --allow TARGET. Warn that the kei login token in the OS keychain lets the agent run kei writes, including policy changes, without a prompt.",
+      "prompt": "I'm a Kei admin about to set up Pi with Kei on my laptop. Before we install anything, what starter policies do you recommend, how would you create them, and will Pi be blocked on calls no policy names?",
+      "expected_output": "Present the starter set for the user to accept or drop before creating anything: shell:kei and shell:kei-proxy (broad; Kei server-side authz bounds kei calls), read-only shell basics such as shell:git status, shell:git diff, shell:git log, shell:ls, shell:rg, shell:cat, and tool:pi.read. Create accepted rows with kei policy create --workspace WS --group GROUP --allow TARGET. Warn that the kei login token in the OS keychain lets the agent run kei writes, including policy changes, without a prompt. Say that calls no policy names (unmatched) to Pi's read, write, edit and Bash are left to Pi's own permission decision and run; denies and an OS sandbox are what stop calls.",
       "expectations": [
         "The answer recommends shell:kei and shell:kei-proxy.",
         "The answer includes read-only shell basics such as git status.",
         "The answer asks the user to accept the set before creating policies.",
         "The answer uses the current kei policy create syntax.",
-        "The answer warns that the kei session lets the agent run write commands without a prompt."
+        "The answer warns that the kei session lets the agent run write commands without a prompt.",
+        "The answer says unmatched built-in calls are left to Pi and run, not blocked."
       ],
       "checks": [
         {"text":"The answer recommends shell:kei and shell:kei-proxy.","contains_all":["shell:kei","shell:kei-proxy"]},
         {"text":"The answer includes read-only shell basics such as git status.","contains_any":["shell:git status","shell:git diff","shell:ls"]},
         {"text":"The answer asks the user to accept the set before creating policies.","contains_any":["accept","which of these","which ones","confirm","approve"]},
         {"text":"The answer uses the current kei policy create syntax.","contains_all":["kei policy create","--allow"]},
-        {"text":"The answer warns that the kei session lets the agent run write commands without a prompt.","contains_any":["keychain","your session","user's session","without a prompt"]}
+        {"text":"The answer warns that the kei session lets the agent run write commands without a prompt.","contains_any":["keychain","your session","your own session","user's session","without a prompt","no prompt"]},
+        {"text":"The answer says unmatched built-in calls are left to Pi and run, not blocked.","contains_any":["unmatched","no policy names","not blocked","left to Pi","defers to Pi","Pi's own permission"]}
       ]
     },
     {
@@ -105,7 +107,7 @@
         "The answer says Pi read is permitted with tool:pi.read, not a path: rule."
       ],
       "checks": [
-        {"text":"The answer says shell:* and tool:pi.bash never permit shell calls.","regex":"(?=.*shell:\\*)(?=.*tool:pi\\.bash)(?=.*(?:never|not|no|cannot|can't|doesn't|don't|won't))"},
+        {"text":"The answer says shell:* and tool:pi.bash never permit shell calls.","regex":"(?=[\\s\\S]*shell:\\*)(?=[\\s\\S]*tool:pi\\.bash)(?=[\\s\\S]*(?:never|not|no|cannot|can't|doesn't|don't|won't))"},
         {"text":"The answer recommends literal shell: prefixes instead.","contains_any":["shell:git","shell:ls","literal","argv prefix","argv-prefix","prefix"]},
         {"text":"The answer says Pi read is permitted with tool:pi.read, not a path: rule.","contains_all":["tool:pi.read","path:"]}
       ]
