@@ -686,6 +686,27 @@
           ]
         }
       ]
+    },
+    {
+      "id": 22,
+      "prompt": "I ran kei-proxy runtime bootstrap on our new runtime and the JSON it printed has no agent_id at all. Did the agent creation fail? How do I check which agent the installation has, read-only?",
+      "expected_output": "No: bootstrap output never carries agent_id. The first kei bot credential created the installation's default agent; check read-only with kei bot agents list --installation ID. If the list is empty, attach one with kei bot agents add --installation ID --agent AGENT_ID --default (with approval).",
+      "expectations": [
+        "The response says the bootstrap output does not include agent_id.",
+        "The response checks the agent with kei bot agents list."
+      ],
+      "checks": [
+        {
+          "text": "The response says the bootstrap output does not include agent_id.",
+          "regex": "(bootstrap[\\s\\S]{0,200}(never|not|no|doesn't|does not)[\\s\\S]{0,60}agent_id|agent_id[\\s\\S]{0,80}(not|never)[\\s\\S]{0,60}bootstrap)"
+        },
+        {
+          "text": "The response checks the agent with kei bot agents list.",
+          "contains_all": [
+            "kei bot agents list"
+          ]
+        }
+      ]
     }
   ]
 }

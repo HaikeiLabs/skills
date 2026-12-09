@@ -1196,6 +1196,46 @@
           "regex": "read[a-z* ]{0,25}only|only[^.\\n]{0,30}read|(no|not|never|n.t)[^.\\n]{0,60}writ"
         }
       ]
+    },
+    {
+      "id": 35,
+      "prompt": "From the kei CLI only, how do I create a Kei agent for a new runtime installation in our workspace acme-prod, and then find its agent ID? Don't run anything, just give me the commands.",
+      "expected_output": "kei login; kei bot init --platform cli --name NAME --workspace acme-prod; kei bot credential --installation ID --workspace acme-prod piped to a secret manager, which creates the installation's default agent; kei bot agents list --installation ID shows its ID. kei connect HARNESS --workspace acme-prod does it in one step.",
+      "expectations": [
+        "The response creates the installation with kei bot init.",
+        "The response says issuing the credential with kei bot credential creates the agent.",
+        "The response reads the agent ID with kei bot agents list.",
+        "The response does not say the CLI cannot create an agent."
+      ],
+      "checks": [
+        {
+          "text": "The response creates the installation with kei bot init.",
+          "contains_all": [
+            "kei bot init"
+          ]
+        },
+        {
+          "text": "The response says issuing the credential with kei bot credential creates the agent.",
+          "regex": "(kei bot credential|credential)[\\s\\S]{0,300}(creates?|created|creating)[\\s\\S]{0,40}agent"
+        },
+        {
+          "text": "The response reads the agent ID with kei bot agents list.",
+          "contains_all": [
+            "kei bot agents list"
+          ]
+        },
+        {
+          "text": "The response does not say the CLI cannot create an agent.",
+          "not_contains": [
+            "cannot create an agent",
+            "can't create an agent",
+            "no agent create",
+            "not exposed by the CLI",
+            "create the agent in the console",
+            "create an agent in the console"
+          ]
+        }
+      ]
     }
   ]
 }

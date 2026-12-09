@@ -388,6 +388,42 @@
           ]
         }
       ]
+    },
+    {
+      "id": 13,
+      "prompt": "Which Haikei skills cover creating a Kei agent for a new runtime installation from the terminal, and is that a console-only job?",
+      "expected_output": "Not console-only: load kei-cli and kei-runtime-setup. kei bot init creates the installation and the first kei bot credential creates its agent (kei connect HARNESS does both); kei bot agents add attaches an existing one.",
+      "expectations": [
+        "The response routes to kei-cli.",
+        "The response names kei bot credential or kei connect as what creates the agent.",
+        "The response does not say the CLI cannot create an agent."
+      ],
+      "checks": [
+        {
+          "text": "The response routes to kei-cli.",
+          "contains_all": [
+            "kei-cli"
+          ]
+        },
+        {
+          "text": "The response names kei bot credential or kei connect as what creates the agent.",
+          "contains_any": [
+            "kei bot credential",
+            "kei connect"
+          ]
+        },
+        {
+          "text": "The response does not say the CLI cannot create an agent.",
+          "not_contains": [
+            "cannot create an agent",
+            "can't create an agent",
+            "no agent create",
+            "not exposed by the CLI",
+            "create the agent in the console",
+            "create an agent in the console"
+          ]
+        }
+      ]
     }
   ]
 }

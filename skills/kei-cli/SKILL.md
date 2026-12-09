@@ -46,6 +46,14 @@ do not leave it implicit or rely on a link to the reference:
   removed (`-`), and changed (`~`) tools. Only an org owner or admin can
   approve with `kei connectors manifests approve`; it needs the manifest ID
   and asks for confirmation unless `--yes` is used in a script.
+- **Creating an agent for a runtime:** say the CLI creates it. Give the
+  sequence `kei bot init --platform cli --name NAME --workspace WS`, then
+  `kei bot credential --installation ID --workspace WS | <secret-manager
+  import>`. Issuing the credential creates the installation's default agent
+  (named after the installation, in that workspace) unless `bot init` got
+  `--agent AGENT_ID`. Read its ID with
+  `kei bot agents list --installation ID`. `kei connect HARNESS` does the same
+  in one step. Never send the user to the console to create it.
 - **Tool-call authorization:** say `kei-proxy serve` decides calls for a
   long-lived service; `kei-proxy authorize` is the fallback when no daemon is
   running. The agent does not use `kei login`; runtime authentication uses
@@ -425,9 +433,12 @@ policies each belong to exactly one workspace.
   `kei agents move` (not general agent CRUD), `kei users`, `kei groups`,
   `kei workspaces create`, `kei directory-sync`, and `kei skills add`, along
   with the other listed resource commands. There is no `kei org` command, no
-  agent create/update/delete CLI, no group update command, and no `kei setup
-  doctor`; org creation and operations not exposed by the CLI use `kei-api` or
-  the console. Do not claim agents, groups, or users have no CLI support.
+  standalone `kei agents create` or agent update, no group update command,
+  and no `kei setup doctor`; org creation and operations not exposed by the
+  CLI use `kei-api` or the console. An agent for a runtime is created by the
+  CLI when the installation's credential is issued (see
+  [Agents on a runtime installation](#agents-on-a-runtime-installation)). Do
+  not claim agents, groups, or users have no CLI support.
 - **Credentials never touch the terminal.** `kei connectors connect` never
   prints a token; it prints only connection state and granted scopes.
   `kei bot credential` refuses to write to an interactive terminal; pipe it
@@ -516,7 +527,7 @@ policies each belong to exactly one workspace.
 | Credential store | `kei credential-store get [--workspace WS]` / `put [--workspace WS]` (creates it) / `update` (PATCH) (v0.1.34+: `--workspace` reads/writes the workspace override) | yes |
 | Entra directory sync (workflow in `kei-directory-sync`) | `kei directory-sync get\|set\|enable\|disable\|report`; see `kei directory-sync set --help` for current flags, including mutually exclusive `--app-id` and `--group-id` | yes |
 | Install Haikei skills for detected agents | `kei skills add` (installs via `npx skills add HaikeiLabs/skills -g`) | no |
-| One-command harness setup (v0.1.34+) | `kei connect HARNESS [--workspace NAME] [--yes]` (creates installation, credential, config, bootstrap, bind in one step) | yes |
+| One-command harness setup (v0.1.34+) | `kei connect HARNESS [--workspace NAME] [--yes]` (creates the installation and its agent, the credential, config, bootstrap, runtime service and harness sync in one step) | yes |
 | Write local runtime config | `kei setup [--config PATH] [--control-plane-url URL]` | no (runtime token) |
 | Verify + heartbeat via local kei-proxy | `kei runtime bootstrap [--config PATH] [--proxy-path PATH]` | no (runtime token) |
 | Upgrade via Go | `kei upgrade [--version VERSION]` | no |
@@ -703,6 +714,60 @@ kei bot credential --installation ID --workspace WORKSPACE | <secret-manager imp
 - `--rotate` replaces the credential in place; the old one stops working
   immediately. Load **`kei-credential-rotation`** before rotating a runtime
   that is serving traffic.
+- Issuing the first credential also creates the installation's default agent
+  if it has none (next section). Its output is the credential only.
+
+## Agents on a runtime installation
+
+The CLI creates the agent a runtime serves. There is no `kei agents create`:
+the agent comes with the installation's first credential.
+
+**New installation and its agent, in workspace WS:**
+
+```sh
+kei login
+kei bot init --platform cli --name "acme-runtime" --workspace WS    # prints {"installation_id": "..."}
+kei bot credential --installation INSTALLATION_ID --workspace WS \
+  | <secret-manager import>                                          # also creates the agent
+kei bot agents list --installation INSTALLATION_ID                  # the new agent's ID, "is_default": true
+```
+
+- `kei bot credential` (its first issue, not `--rotate`) creates an agent
+  named after the installation, in the credential's workspace, marks it the
+  installation's default agent and sets it ready. A rerun never creates a
+  second one.
+- `kei connect HARNESS --workspace WS` runs the same steps in one command
+  (installation, credential and agent, `kei setup`, bootstrap, the runtime
+  service, harness sync).
+- `kei-proxy runtime bootstrap` does not create an agent, and its output has
+  no `agent_id`. It verifies the credential, and the control plane binds a
+  pending installation on that first call.
+
+**Use an existing agent instead:**
+
+```sh
+# Before the first credential: the credential step reuses it and creates none.
+kei bot init --platform cli --name "acme-runtime" --workspace WS --agent AGENT_ID
+# On an installation that already exists: attach it, and make it the default.
+kei bot agents add --installation INSTALLATION_ID --agent AGENT_ID --default
+```
+
+`--agent` takes a UUID of an agent in the same organization; use one from
+the same workspace as the credential. `kei bot agents remove --installation
+ID --agent AGENT_ID` detaches one.
+
+**List and inspect:**
+
+```sh
+kei bot list [--all] [--json]                        # installations
+kei bot status --installation INSTALLATION_ID        # status, binding_status, heartbeat, workspace_id
+kei bot agents list --installation INSTALLATION_ID   # agent IDs on the installation, and the default
+kei overview --workspace WS                          # workspace runtimes and running agents
+```
+
+Other agent commands: `kei agents move` (another workspace) and, in newer
+releases, `kei agents delete AGENT`; check `kei agents --help`. An agent that
+belongs to no runtime is created in the console or through `kei-api`.
 
 ## Local runtime: `kei setup` + `kei runtime bootstrap`
 
@@ -727,9 +792,10 @@ kei runtime bootstrap          # runs the configured kei-proxy to verify + send 
 ## One-command harness setup: `kei connect`
 
 `kei connect` sets up a harness end-to-end in a single command: creates the
-runtime installation, emits the credential, writes local config (`kei setup`),
-bootstraps (`kei runtime bootstrap`), and binds the installation — all in one
-step.
+runtime installation, issues the credential (which creates the installation's
+agent), writes local config (`kei setup`), bootstraps (`kei runtime
+bootstrap`, which binds the pending installation), installs the runtime
+service, and syncs the harness — all in one step.
 
 ```sh
 kei connect claude-code [--workspace NAME] [--yes]
@@ -844,8 +910,10 @@ kei bot status --installation INSTALLATION_ID
 
 ## Realistic usage boundaries
 
-- Agent creation and general agent CRUD remain outside the CLI, but `kei agents
-  move` is available. Workspace-scoped group/user/policy operations and org
+- A runtime's agent is created by the CLI with the installation's first
+  credential (`kei bot credential`), attached with `kei bot agents add`, and
+  moved with `kei agents move`. There is no standalone `kei agents create` or
+  agent update. Workspace-scoped group/user/policy operations and org
   users/service principals are exposed to the extent listed in the installed
   help. Invitations and other unavailable operations use `kei-api` or the
   console. For harness policy workflows, load `kei-harness-policy`.
