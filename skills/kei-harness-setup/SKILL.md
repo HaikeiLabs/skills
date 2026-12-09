@@ -1,6 +1,6 @@
 ---
 name: kei-harness-setup
-description: "Choose and set up Kei harnesses: SDK (Agentware), Claude Code, Codex, Pi, OpenCode, Cursor, or Open WebUI. Install skills or adapters, pair with a runtime and kei-proxy, pass identity on governed calls, verify setup, and prove calls without matching permits are denied. See `kei-pi-setup` or `kei-openwebui`."
+description: "Choose and set up Kei harnesses: SDK (Agentware), Claude Code, Codex, Pi, OpenCode, Cursor, or Open WebUI. Install skills or adapters, pair with a runtime and kei-proxy, pass identity on governed calls, verify setup, and prove that a denied call is blocked. See `kei-pi-setup` or `kei-openwebui`."
 ---
 
 # Set up a harness with Kei
@@ -41,8 +41,10 @@ protected tool calls are allowed.
   discovered the skills; then do the runtime half (`kei login`, then runtime
   setup).
 - **Making tool calls go through Kei:** installing skills does not by itself
-  allow tool calls; policy decides. Include a deny check: a call without a
-  matching permit must fail.
+  allow tool calls; policy decides. Include a deny check: a call that a deny
+  policy names must fail. Do not promise that a call no policy names fails:
+  desktop harnesses decide it with their own native permissions, and Pi's
+  `kei-lime-pi` leaves it to Pi (see step 6).
 
 - **Model or tool formats:** `kei-openai-backends`. Never answer with the
   skill name alone, even in a one-line answer; always add the one-line
@@ -535,8 +537,21 @@ the harness. For a preflight check, use the daemon Unix-socket
 allow probe; v2 returns `preflight_required`. A harness-executor tool is
 denied when it has no matching exact tool permit, is not registered, or the
 user is unlinked. A denied call must fail without a provider call and produce
-only redacted audit metadata. Invalid installation scope, stale policy, and
-no matching policy must all be **DENY**. The harness
+only redacted audit metadata. Invalid installation scope and stale policy must
+be **DENY**.
+
+What happens to a call no policy names depends on the harness:
+
+- **SDK (Agentware) and connector tools:** denied. They need a matching
+  permit.
+- **Claude Code, Codex, OpenCode and Cursor:** Kei renders its rules into the
+  harness's native allow and deny lists, so a call no rule names gets the
+  harness's own default, usually a prompt to the user. It is not a Kei deny.
+- **Pi:** `kei-lime-pi` leaves an unmatched `read`, `write`, `edit` or Bash
+  call to Pi's own permission decision, and it runs (see `kei-pi-setup`).
+
+So prove the deny path with a call that a deny policy names, not with an
+unnamed call. The harness
 is not set up until you have seen a denial — until then the agent can see the
 Haikei Skills but has not proven that protected calls actually go through Kei.
 
