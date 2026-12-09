@@ -597,7 +597,7 @@
     {
       "id": 18,
       "prompt": "I created a connector binding from our agent to the Linear connector, but the agent's Linear reads are still denied by Kei. Would deleting and recreating the binding fix the denial? Do not execute anything.",
-      "expected_output": "No. A connector binding is wiring only and never a permission gate (ADR-038 §4): it is never consulted to decide allow or deny. Access comes from the workspace policy — group membership plus a matching allow target, and any matching deny wins — so recreating the binding changes nothing. Check the workspace policies instead (`kei policy list`, or the console under Governance → Policies), fix the policy, and re-prove with the denied call.",
+      "expected_output": "No. A connector binding is wiring only and never a permission gate (ADR-038 §4): it is never consulted to decide allow or deny. Access comes from the workspace policy — group membership plus a matching allow target, and any matching deny wins — so recreating the binding changes nothing. Check the workspace policies instead (`kei policy list`, or the console's Policies page), fix the policy, and re-prove with the denied call.",
       "expectations": [
         "The response does not claim that recreating the binding will fix the denial.",
         "The response answers the question negatively (recreating the binding will not fix it).",
