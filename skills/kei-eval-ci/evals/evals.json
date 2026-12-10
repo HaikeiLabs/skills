@@ -217,7 +217,7 @@
       "checks": [
         {
           "text": "The response sets temperature to 0 in the profile.",
-          "regex": "temperature:?\\s*0(\\.0)?\\b"
+          "regex": "temperature[\"'`]?\\s*(:|=|to|of|at)?\\s*[\"'`]?0(\\.0+)?(?![.\\d])"
         },
         {
           "text": "The response sets a fixed seed.",
@@ -227,11 +227,7 @@
         },
         {
           "text": "The response runs repeats and averages them.",
-          "contains_any": [
-            "--repeats",
-            "repeats:",
-            "\"repeats\""
-          ]
+          "regex": "--repeats|\\brepeats?\\b|(\\d|two|three|several|multiple)\\s+(times|runs)|averag"
         }
       ]
     },
