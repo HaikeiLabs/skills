@@ -1,6 +1,6 @@
 ---
 name: test-agents
-description: Test AI agents and skills with deterministic table-test evals — write an agentware.eval-suite.v1 suite (prompt → expected tool, exact args, required/forbidden arg keys, forbidden tools, policy deny, content checks; a case passes only if every repeat passes), run it locally on each model profile with the agentware runner (python -m evals.main --suite --model-profile --out --jobs 1 on a shared model server, repeats, --case; exit 0 = every suite at or above threshold, exit 1 = a suite is below threshold, exit 2 = endpoint unreachable or misconfigured, never scored and never a 0%), add deterministic `checks` (contains_all, contains_any, regex, not_contains) to a skill's evals/evals.json and run scripts/run-evals.mjs (--model-profile, --repeats), read benchmark.json (haikei.eval-benchmark.v1), and gate pull requests in CI with the agent-evals workflow (sticky comment, 95% per suite per model). Use when someone asks how to test, evaluate, benchmark, or regression-gate an agent, a prompt, a tool schema, or a skill, what an eval case should assert, why an eval fails, what an eval runner's exit code (0, 1 or 2) means, or how model profiles work. There is no LLM grader. Always load this skill before answering an eval question — the suite schema (agentware.eval-suite.v1), the case fields (expect.tool null, forbidden_arg_keys, context.allowed_tools, deny, not_contains), runner flags and exit codes are HaikeiLabs-specific and cannot be guessed. Building the agent is build-agents-agentware; shipping it is deploy-agents.
+description: Test AI agents and skills with deterministic table-test evals — write an agentware.eval-suite.v1 suite (prompt → expected tool, exact args, required/forbidden arg keys, forbidden tools, policy deny, content checks; a case passes only if every repeat passes), run it locally on each model profile with the agentware runner (agentware-evals from haikeilabs-agentware[evals], or python -m haikeilabs.agentware.evals.main from a checkout; flags --suite --profiles --model-profile --out --jobs 1 on a shared model server, --repeats, --case; exit 0 = every suite at or above threshold, exit 1 = a suite is below threshold, exit 2 = endpoint unreachable or misconfigured, never scored and never a 0%), add deterministic `checks` (contains_all, contains_any, regex, not_contains) to a skill's evals/evals.json and run scripts/run-evals.mjs (--model-profile, --repeats), run a suite exported from the Haikei Playground eval builder (suite.json + model-profiles.yaml) with uvx, rerun every suite on a new model profile before switching models, read benchmark.json (haikei.eval-benchmark.v1), and gate pull requests in CI with the agent-evals workflow (sticky comment, 95% per suite per model). Use when someone asks how to test, evaluate, benchmark, or regression-gate an agent, a prompt, a tool schema, or a skill, what an eval case should assert, why an eval fails, what an eval runner's exit code (0, 1 or 2) means, or how model profiles work. There is no LLM grader. Always load this skill before answering an eval question — the suite schema (agentware.eval-suite.v1), the case fields (expect.tool null, forbidden_arg_keys, context.allowed_tools, deny, not_contains), runner flags and exit codes are HaikeiLabs-specific and cannot be guessed. Building the agent is build-agents-agentware; shipping it is deploy-agents.
 ---
 
 # Test agents with table-test evals
@@ -18,7 +18,7 @@ diff you can read.
 Answer from this skill; you do not need to search a codebase first. Two facts
 people get wrong, state them exactly:
 
-- **Runner exit codes** (agentware `python -m evals.main` and
+- **Runner exit codes** (agentware `agentware-evals` and
   `scripts/run-evals.mjs` alike): `0` every suite ≥ threshold; `1` a suite is
   **below threshold** (a real score); `2` the endpoint is **unreachable or
   misconfigured** (`EndpointUnavailableError`, e.g. `EVAL_DEEPSEEK_BASE_URL is
@@ -33,7 +33,7 @@ output:
 
 | Kind | Tests | File | Runner |
 | --- | --- | --- | --- |
-| **agent** | A system prompt + tool schemas: does the model call the right tool with the right args? | `<repo>/evals/suites/<suite>.json` (`agentware.eval-suite.v1`) | agentware `python -m evals.main` |
+| **agent** | A system prompt + tool schemas: does the model call the right tool with the right args? | `<repo>/evals/suites/<suite>.json` (`agentware.eval-suite.v1`) | agentware `agentware-evals` |
 | **skill** | A `SKILL.md`: does a coding agent with the skill installed answer correctly? | `skills/<name>/evals/evals.json` with `checks` | skills repo `scripts/run-evals.mjs` |
 
 ## 1. Write an agent suite
@@ -118,11 +118,15 @@ CI secrets. Never commit endpoint URLs, private IPs, or hostnames.
 
 ```bash
 export EVAL_DEEPSEEK_BASE_URL=...        # from your environment, not a file
-PYTHONPATH=<agentware>/python/src python -m evals.main \
+uvx --from "haikeilabs-agentware[evals]" agentware-evals \
   --suite evals/suites --model-profile glm-5.3-flash \
-  --profiles <agentware>/evals/model-profiles.yaml \
+  --profiles evals/model-profiles.yaml \
   --out evals-out/glm --jobs 1
 ```
+
+From an Agentware checkout the same runner is
+`cd python && PYTHONPATH=src python3 -m haikeilabs.agentware.evals.main` with the
+same flags.
 
 - `--suite` takes a file or a directory (repeatable). `--threshold` defaults
   to `0.95`. `--jobs` is capped at the profile's `concurrency`; use `--jobs 1`
@@ -130,7 +134,7 @@ PYTHONPATH=<agentware>/python/src python -m evals.main \
 - `--case ID` (repeatable) re-runs only the failures. `--transcripts FILE`
   writes per-run JSONL (tool calls, final text) for diagnosis; don't commit it.
 - `--max-tokens` (default 1024): a reply cut off there fails as truncated.
-- Repeats come from the suite's `"repeats"`.
+- Repeats come from the suite's `"repeats"`; `--repeats N` overrides them.
 
 | Exit | Meaning |
 | --- | --- |
@@ -147,6 +151,26 @@ problem); a scored failure outranks an error. Commit results as
 
 When a case fails, **fix the prompt or the tool description, not the case.**
 The case is the spec.
+
+### A suite exported from the Haikei Playground
+
+The eval builder's export is `suite.json` (`agentware.eval-suite.v1`),
+`model-profiles.yaml` (a `my-model` profile with `base_url_env: MY_MODEL_BASE_URL`)
+and a README. Put your OpenAI-compatible `/v1` URL in `MY_MODEL_BASE_URL`, set
+`backend` and `model` in the profile, then:
+
+```bash
+uvx --from "haikeilabs-agentware[evals]" agentware-evals --suite suite.json \
+  --profiles model-profiles.yaml --model-profile my-model --out ./eval-out --threshold 0.9
+```
+
+### Before you switch models
+
+A pass on one model profile does not cover another. Add a profile for the new
+model and rerun every suite against it (`--model-profile <new>`, `--repeats 3`)
+before you switch; keep the old profile to compare. Rerun the same way after a
+harness update. To run this in CI on every pull request and nightly, see
+`kei-eval-ci`.
 
 ## 4. Test a skill
 
@@ -210,9 +234,9 @@ requests never get a runner, and the workflow uses `pull_request`, never
 
 ```bash
 # Validate a suite without calling a model (strict schema)
-PYTHONPATH=<agentware>/python/src python -c "from evals.suite import load_suites; print([s.name for s in load_suites('evals/suites')])"
+PYTHONPATH=<agentware>/python/src python -c "from haikeilabs.agentware.evals.suite import load_suites; print([s.name for s in load_suites('evals/suites')])"
 # With no endpoint configured the runner must exit 2, not report 0%
-PYTHONPATH=<agentware>/python/src python -m evals.main --suite evals/suites --model-profile glm-5.3-flash --out /tmp/x; echo $?
+agentware-evals --suite evals/suites --model-profile glm-5.3-flash --out /tmp/x; echo $?
 # Skills repo
 node scripts/verify-evals.mjs && node scripts/verify-skills.mjs
 ```
@@ -235,3 +259,4 @@ node scripts/verify-evals.mjs && node scripts/verify-skills.mjs
 - `build-agents-agentware` — the agent, tools, and argument semantics under test.
 - `deploy-agents` — runtime and harness setup once the suites pass.
 - `kei-headless-evals` — the other offline harnesses (assistant ingress, agentware evals).
+- `kei-eval-ci` — run these evals in CI across a matrix of model profiles.
