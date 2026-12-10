@@ -38,8 +38,12 @@ skills plugin and is loaded by your agent alongside the skills it routes to
   installed CLI does not expose.
 - When asked which supported CLI commands manage groups or policies, state
   the command names `kei groups` and `kei policy`; do not route all such
-  administration to the API. Agent moves use `kei agents move`; it is the only
-  general `kei agents` command, not agent CRUD. For moves, preview first and
+  administration to the API. An agent for a runtime is created by the CLI:
+  `kei bot init --platform cli --name NAME --workspace WS`, then
+  `kei bot credential --installation ID --workspace WS` piped to the secret
+  manager creates the installation's default agent (or `kei connect HARNESS`
+  does both); `kei bot agents add` attaches an existing one. Route it to
+  `kei-cli` with `kei-runtime-setup`. Agent moves use `kei agents move`. For moves, preview first and
   consult installed help for exact options. When choosing a harness kind, state
   that API/catalog kind custom maps only to SDK (Agentware), not Pi or Open
   WebUI, and give `kei harness add --kind custom` plus
@@ -145,7 +149,7 @@ exist in the code today.
 | Manage groups, policies, users, roles, access levels | Kei API | Administer RBAC/ABAC state that decides agent and user access | `kei-api` |
 | Add, rename, or migrate an HTTP endpoint | API conventions | Define a route the AIP-style resource-oriented way, spell a custom method, or fix the Endpoint conventions CI check | `kei-api-conventions` |
 | Invite users to an org or harness | Kei API | Send or accept invitations; add members to an org | `kei-api` |
-| Create agents or mint runtime credentials | Web app (console **Agents**); Kei API (`kei-api`) for integrations | Create an agent in the console; mint a runtime credential via the installation flow | `kei-api` |
+| Create an agent for a runtime, or mint runtime credentials | kei CLI (`kei bot init`, `kei bot credential`, `kei bot agents`) | The first `kei bot credential` creates the installation's agent; `kei bot agents add` attaches an existing one; `kei connect HARNESS` does it in one step. An agent that belongs to no runtime: console **Agents** or `kei-api` | `kei-cli` + `kei-runtime-setup` |
 | Build a first agent with the open-source Agentware SDK (no Kei account yet) | agentware SDK first agent | Install the SDK, one typed tool, the agent loop, and a local allow/deny policy with audit; nothing Kei. When the user is ready for central Kei policy, move to the Kei path below | `agentware-first-agent` |
 | Enforce policy and audit on agent tool calls | agentware SDK | Wrap tool execution so every call is decided (allow/deny/filter), audited, and attributed to the invoking human | `agentware-sdk` |
 | Perform an action on behalf of an agent (send a message, query data, etc.) | agentware SDK + kei-agents + kei-proxy | The action needs a tool definition (kei-agents), runtime guardrails (agentware-sdk), and an authorized execution path (kei-proxy). Start with `agentware-sdk` for the guardrails wrapper | `agentware-sdk` |
@@ -174,7 +178,7 @@ command and version requirement.
 | Surface | Repo / package | Owns | Does not own |
 | --- | --- | --- | --- |
 | `kei-proxy` runtime | the `kei-connector-runtime` repository | Per-call `authorize`, credential release, `runtime bootstrap`/`heartbeat`, `collector`, `credential sync`, `model`, `serve` — what agents use at run time | Logins, installations, credential minting (admin CLI); agents and keys (console) |
-| `kei` CLI | the `kei-cli` repository | `kei setup`, runtime setup, login/logout/upgrade, `kei agents move`, and workspace/group/user/service-principal/directory-sync/skills commands plus other operations listed in installed help | Org creation and agent CRUD; invitations; standalone group move; `bot install`/`deploy`/`destroy`/`list` (none exist) |
+| `kei` CLI | the `kei-cli` repository | `kei setup`, runtime setup, login/logout/upgrade, `kei agents move`, and workspace/group/user/service-principal/directory-sync/skills commands plus other operations listed in installed help | Org creation; a standalone `kei agents create` (a runtime's agent comes from `kei bot credential`); invitations; standalone group move; `bot install`/`deploy`/`destroy`/`list` (none exist) |
 | Kei API | `cmd/abac-engine` | Organizations, workspaces, data connectors, groups, policies, users, invitations, agents, access levels, roles, consents, audit — all of org management | CLI-shaped org management |
 | agentware SDK | `pedro-agentware` (`go/`, `python/`, `typescript/`) | Policy/audit middleware, delegation, harness contract, kei auth/proxy modules | Connector execution, credential resolution, control-plane data |
 | kei-agents | `kei-agents` (`src/agents/`) | Agent tool definitions, schemas, permissions, connector read schemas for connectors Kei checks | Provider clients, credential resolution, writes as connector capabilities |

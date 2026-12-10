@@ -15,7 +15,8 @@ The order, start to finish (sections 0–8 below have the commands):
 
 1. `kei login`: an org owner or admin approves the device flow in a browser.
 2. `kei bot init` creates the runtime installation.
-3. Pipe `kei bot credential` straight into the secret manager.
+3. Pipe `kei bot credential` straight into the secret manager. Issuing it
+   also creates the installation's agent (see [The agent](#the-agent)).
 4. Configure the runtime: `kei setup` on a workstation, or `KEI_RUNTIME_*`
    environment variables on a deployed runtime.
 5. Bootstrap with `kei-proxy runtime bootstrap`. On a workstation,
@@ -703,17 +704,39 @@ kei bot bind --installation INSTALLATION_ID
 kei bot status --installation INSTALLATION_ID
 ```
 
-Binding is deliberately explicit so a runtime cannot activate itself. Then
-attach the agents this runtime serves:
+The control plane also binds a pending installation on the runtime's first
+authenticated bootstrap, so `kei bot status` may already show it active and
+verified; `kei bot bind` is the explicit admin step.
+
+### The agent
+
+The CLI creates the agent; you do not need the console. The first
+`kei bot credential` for an installation creates its default agent, named
+after the installation, in the credential's workspace, unless `kei bot init`
+was given `--agent AGENT_ID`. `kei-proxy runtime bootstrap` creates no agent
+and does not print one. The whole sequence for a new runtime and its agent in
+workspace WS:
+
+```sh
+kei bot init --platform cli --name NAME --workspace WS              # installation_id
+kei bot credential --installation INSTALLATION_ID --workspace WS \
+  | <secret-manager import>                                          # creates the agent
+# configure, bootstrap, heartbeat, bind (sections 4-7)
+kei bot agents list --installation INSTALLATION_ID                  # the agent ID, is_default true
+```
+
+To use an existing agent instead, pass `--agent AGENT_ID` to `kei bot init`
+before the credential, or attach it to an existing installation:
 
 ```sh
 kei bot agents add --installation INSTALLATION_ID --agent AGENT_ID --default
 kei bot agents list --installation INSTALLATION_ID
 ```
 
-Agent creation and general CRUD are not exposed by the CLI; use the console
-or API to create an agent. To move an existing agent across workspaces, use
-`kei agents move` (preview with `--dry-run` first; see `kei-cli`).
+Use the agent ID from `kei bot agents list` for `kei model-profiles assign`
+and `kei harness add`. `kei connect HARNESS --workspace WS` does all of this
+in one command. To move an agent across workspaces, use `kei agents move`
+(preview with `--dry-run` first; see `kei-cli`).
 
 ### Pair the runtime with a harness
 
