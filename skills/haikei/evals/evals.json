@@ -390,7 +390,7 @@
       ]
     },
     {
-      "id": 13,
+      "id": 14,
       "prompt": "I want to run my agent evals in GitHub Actions on every pull request. Which Haikei skill should I load? Do not execute anything \u2014 just answer in text.",
       "expected_output": "Load kei-eval-ci: a GitHub Actions workflow with a matrix over model profiles running agentware-evals with a pass threshold. Writing the cases is test-agents.",
       "expectations": [
@@ -416,7 +416,7 @@
       ]
     },
     {
-      "id": 14,
+      "id": 15,
       "prompt": "We keep switching the model behind our agent. Which Haikei skill helps us catch skill regressions when we switch models, by running the same evals against every model automatically? Do not execute anything \u2014 just answer in text.",
       "expected_output": "Load kei-eval-ci: rerun every suite across a matrix of model profiles on pull requests, nightly, and on demand after a model switch. Choosing which model an agent uses is kei-model-profiles.",
       "expectations": [
@@ -432,7 +432,7 @@
       ]
     },
     {
-      "id": 15,
+      "id": 16,
       "prompt": "Our model server is private, so I need to set up eval CI on self-hosted runners. Which Haikei skill covers that? Do not execute anything \u2014 just answer in text.",
       "expected_output": "Load kei-eval-ci: ephemeral self-hosted runners (Actions Runner Controller on a Kubernetes cluster such as EKS), selected with runs-on, with the endpoint from secrets. This is not a Kei runtime installation (kei-runtime-setup).",
       "expectations": [
