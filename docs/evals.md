@@ -67,7 +67,7 @@ default.
 
 Deterministic checks do not mean deterministic results: a run can miss a
 check and a rerun can pass. That is why the nightly sweep repeats each case
-3 times and averages. A suite scores passed runs / total runs. One miss is
+3 times and averages (for now, once for the kei profiles; see below). A suite scores passed runs / total runs. One miss is
 not a regression; check whether the same case fails across runs.
 
 ## The CI gate
@@ -83,8 +83,10 @@ request that changes no suite passes with "no eval-relevant changes". One
 sticky comment holds the suite-by-model table.
 
 Every night at 09:00 UTC (and on demand with workflow_dispatch) the default
-branch runs every suite 3 times per case with a 110-minute job limit. That
-averaged sweep is the record. A failing sweep opens or updates the
+branch runs every suite 3 times per case with a 110-minute job limit. A
+profile in the workflow's `EVAL_REPEATS_BY_PROFILE` runs fewer: for now the
+kei profiles run each case once, because at 3 runs the sweep needs more
+runner time than a day has. That sweep is the record. A failing sweep opens or updates the
 "Nightly agent evals below 90%" issue; a passing sweep closes it.
 
 Other things the gate does:
