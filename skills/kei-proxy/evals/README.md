@@ -41,6 +41,12 @@ credential release that derives the connector from the tool binding (17),
 two-grant rule for a `harness_executor` tool (19), and one permit covering
 both steps for a planned `connector_binding` tool (20).
 
+Case 22 covers loading an exported manifest file: it must be
+`kei.tool-manifest/v4`, the harness registers it or an operator runs
+`kei harness sync --harness custom --manifest`, and that command needs a kei
+release newer than 0.7.2 (kei-cli `internal/app/harness.go`,
+`parseToolManifest`).
+
 ## Results
 
 See `results/` for detailed outputs.

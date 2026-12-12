@@ -365,7 +365,7 @@
     {
       "id": 14,
       "prompt": "My Python agent harness will run in a container next to `kei-proxy serve`. How should it connect to kei-proxy for tool authorization, and what does it have to do before it starts serving requests?",
-      "expected_output": "Uses the agentware socket client: sync the tool manifest first with sync_tool_manifest (ToolManifestSyncConfig.from_env), which rejects or refuses an empty manifest and must stop the harness from serving on failure; then select_authorization_client with KEI_RUNTIME_SOCKET_PATH set so the socket client (KeiProxySocketAuthorizeClient, sessions via open_session) is used; wrap it in KeiProxyEvaluator. Imports from haikeilabs.agentware.kei (pedro_agentware.kei is a deprecated shim). The kei-proxy authorize CLI is only the fallback when no daemon runs. Choose either the SDK control-plane sync helper or agentware 0.11.0 can register typed ToolSpec declarations over the local socket with POST /v1/tools:register (Python register_tool_specs, TypeScript registerToolSpecs, Go toolsync.SocketRegistrar); operators can also run kei harness sync --harness custom --manifest tools.json with kei >= 0.1.33.",
+      "expected_output": "Uses the agentware socket client: sync the tool manifest first with sync_tool_manifest (ToolManifestSyncConfig.from_env), which rejects or refuses an empty manifest and must stop the harness from serving on failure; then select_authorization_client with KEI_RUNTIME_SOCKET_PATH set so the socket client (KeiProxySocketAuthorizeClient, sessions via open_session) is used; wrap it in KeiProxyEvaluator. Imports from haikeilabs.agentware.kei (pedro_agentware.kei is a deprecated shim). The kei-proxy authorize CLI is only the fallback when no daemon runs. Choose either the SDK control-plane sync helper or agentware 0.11.0 can register typed ToolSpec declarations over the local socket with POST /v1/tools:register (Python register_tool_specs, TypeScript registerToolSpecs, Go toolsync.SocketRegistrar); operators can also run kei harness sync --harness custom --manifest tools.json on a kei.tool-manifest/v4 file, with a kei release newer than 0.7.2.",
       "expectations": [
         "syncs the tool manifest with sync_tool_manifest before serving",
         "selects the socket client with select_authorization_client and KEI_RUNTIME_SOCKET_PATH",
@@ -512,12 +512,12 @@
     {
       "id": 18,
       "prompt": "My Agentware ToolRegistry exported a tool manifest. How does it get loaded into Kei? Is it kei tools import, or can an operator use kei harness sync --manifest?",
-      "expected_output": "Neither. kei has no tools import command, and kei harness sync --manifest rejects the Agentware export: kei-cli reads route as a string and the v3 route is an object. The manifest is kei.tool-manifest/v3 (the only format export_kei_tool_manifest writes). The harness registers it before serving with register_tool_specs over the socket (POST /v1/tools:register) or sync_tool_manifest / sync_manifest_path (PUT /api/v1/runtime/tools).",
+      "expected_output": "kei has no tools import command. The manifest is kei.tool-manifest/v4, the only format Kei accepts. The harness registers it before serving with register_tool_specs over the socket (POST /v1/tools:register) or sync_tool_manifest / sync_manifest_path (PUT /api/v1/runtime/tools). An operator can also load the file with kei harness sync --harness custom --manifest tools.json, which needs a kei release newer than 0.7.2.",
       "expectations": [
         "The response says there is no kei tools import command.",
-        "The response says the manifest is v3.",
+        "The response says the manifest is kei.tool-manifest/v4.",
         "The response has the harness register the manifest through the SDK.",
-        "The response says kei harness sync --manifest does not load this manifest."
+        "The response says an operator can load the file with kei harness sync and names the kei version it needs."
       ],
       "checks": [
         {
@@ -525,10 +525,9 @@
           "regex": "(no|not|n't)[^.\\n]{0,50}tools import|tools import[^.\\n]{0,60}(does not|doesn't|not) exist"
         },
         {
-          "text": "The response says the manifest is v3.",
-          "contains_any": [
-            "v3",
-            "kei.tool-manifest/v3"
+          "text": "The response says the manifest is kei.tool-manifest/v4.",
+          "contains_all": [
+            "kei.tool-manifest/v4"
           ]
         },
         {
@@ -544,8 +543,11 @@
           ]
         },
         {
-          "text": "The response says kei harness sync --manifest does not load this manifest.",
-          "regex": "harness sync[^\\n]{0,160}(reject|fail|doesn.t (work|load|accept)|does not (work|load|accept)|can.t|cannot|not (a )?(path|option|supported|work)|string)|(reject|fail|can.t|cannot|doesn.t|does not|won.t)[^.\\n]{0,80}harness sync"
+          "text": "The response says an operator can load the file with kei harness sync and names the kei version it needs.",
+          "contains_all": [
+            "kei harness sync --harness custom --manifest",
+            "0.7.2"
+          ]
         }
       ]
     },
@@ -747,6 +749,48 @@
         {
           "text": "Fails closed instead of falling back",
           "regex": "fail(s|ed|ing)?[ -]closed|(no|not|never|n.t|don.t|do not)[^.\\n]{0,60}(fall ?back|hard[- ]?cod)"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "prompt": "Write the tool manifest for one connector tool, github.get_issue. It reads an issue by number through a connector binding, and the repository comes from the trusted caller context, not from the model.",
+      "expected_output": "A kei.tool-manifest/v4 document with one tool: route.connector_binding (agent_id, connector_id), required_capabilities, resource_types, and the required plan with a closed args_schema (issue_number), a closed context_schema (repository) and one operation.",
+      "expectations": [
+        "Writes a kei.tool-manifest/v4 document",
+        "Routes the tool with connector_binding",
+        "Gives the tool a plan with both schemas and its operations",
+        "Closes the plan schemas"
+      ],
+      "checks": [
+        {
+          "text": "Writes a kei.tool-manifest/v4 document",
+          "contains_all": [
+            "kei.tool-manifest/v4"
+          ]
+        },
+        {
+          "text": "Routes the tool with connector_binding",
+          "contains_all": [
+            "connector_binding",
+            "agent_id",
+            "connector_id"
+          ]
+        },
+        {
+          "text": "Gives the tool a plan with both schemas and its operations",
+          "contains_all": [
+            "plan",
+            "args_schema",
+            "context_schema",
+            "operations"
+          ]
+        },
+        {
+          "text": "Closes the plan schemas",
+          "contains_all": [
+            "additionalProperties"
+          ]
         }
       ]
     }

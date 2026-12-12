@@ -10,9 +10,10 @@ file.
 - **`ToolSpec`** (Python `toolspec/__init__.py:36-48`): `name`,
   `description`, `parameters` (JSON Schema), `service`, `source`,
   `operation_class` (`read` or `write`), `route`, `required_capabilities`,
-  `resource_types`, `enabled`.
+  `resource_types`, `plan`, `enabled`.
 - A tool the harness runs itself uses a `harness_executor` route. A connector
-  tool uses a `connector_binding` route with `required_capabilities`:
+  tool uses a `connector_binding` route with `required_capabilities` and a
+  `plan` (full example in `SKILL.md`, "Export the tool manifest"):
 
   ```python
   ToolSpec(
@@ -23,11 +24,10 @@ file.
   )
   ```
 
-- **The manifest is `kei.tool-manifest/v3`, and it is the only format the
-  exporter writes.** `export_kei_tool_manifest(version=3)` raises an error for
-  any other version (Python `tools/registry.py:49-79`). The wire example is
-  `fixtures/kei/tool-manifest.v3.json`, and the format is described in
-  `docs/tool-manifest-v3.md`.
+- **The manifest is `kei.tool-manifest/v4`, the only format Kei accepts.**
+  `export_kei_tool_manifest()` writes it (Agentware newer than 0.20.0). Wire
+  examples are in `fixtures/toolspec/manifest-v4/valid/`, and the rules are in
+  `fixtures/toolspec/manifest-v4/README.md`.
 - **Registration is not a grant.** Register before serving, either with
   `register_tool_specs(client, specs)` over the socket (Python argument
   order, `toolspec/__init__.py:303`; TypeScript is
@@ -113,13 +113,13 @@ file.
   - Sources are groups or `autogroup:member` / `autogroup:admin`.
   - Deny wins, and an unmatched tool is denied.
   - Policy syntax and testing are covered in **kei-harness-policy**.
-- **Register the v3 manifest from the harness**, either with
+- **Register the v4 manifest from the harness**, either with
   `register_tool_specs` over the socket or with `sync_tool_manifest` /
-  `sync_manifest_path` (Python `kei/tool_sync.py:141, 248`; media type
-  `application/vnd.kei.tool-manifest.v3+json`, :63). `kei` has no `tools
-  import` command. `kei harness sync --manifest` rejects the v3 export,
-  because it reads `route` as a string (kei-cli
-  `internal/app/harness.go:461-463, 548`).
+  `sync_manifest_path` (Python `kei/tool_sync.py`; media type
+  `application/vnd.kei.tool-manifest.v4+json`). `kei` has no `tools
+  import` command. An operator can load a v4 file with
+  `kei harness sync --harness custom --manifest tools.json`, which needs a kei
+  release newer than 0.7.2.
 - **First live run:**
   1. `kei bot init --platform cli --name NAME`
   2. `kei bot credential` into a 0600 file or a secret manager
@@ -173,5 +173,3 @@ file.
   sampling parameters.
 - The `source` value for a single-owner CLI or voice harness is not
   documented.
-- `kei harness sync --manifest` can't load the v3 manifest the SDK exports,
-  so there is no operator path for it today.

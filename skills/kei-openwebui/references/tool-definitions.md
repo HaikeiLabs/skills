@@ -1,12 +1,12 @@
 # Open WebUI tool definitions and implementations
 
-Source: the `kei-openwebui` repository, `docs/setup.md` section 3 and `docs/design.md` sections “Tool packs” and “Tool specs from a file”; Agentware's `kei.tool-manifest/v3` docs and shared fixture.
+Source: the `kei-openwebui` repository, `docs/setup.md` section 3 and `docs/design.md` sections “Tool packs” and “Tool specs from a file”; Agentware's `kei.tool-manifest/v4` shared fixtures.
 
 ## Definition source
 
 Set `KEI_OPENWEBUI_TOOLS_FILE` to a manifest path inside the container when the deployment supplies tool definitions. The deployer's CI/CD provides the file, usually mounted read-only or injected by the platform. Keep it outside the image. The plugin reads it once at boot; changes require a restart.
 
-The file uses Agentware's existing `kei.tool-manifest/v3` shape and `ToolSpec`. Do not invent an Open WebUI-specific schema. See [Agentware's v3 documentation](https://github.com/HaikeiLabs/agentware/blob/main/docs/tool-manifest-v3.md), [shared fixture](https://github.com/HaikeiLabs/agentware/blob/main/fixtures/kei/tool-manifest.v3.json), and the Acme example at `examples/tools.example.yaml`.
+The file uses Agentware's existing `kei.tool-manifest/v4` shape and `ToolSpec`. An optional `sync_mode` must be `replace`. Do not invent an Open WebUI-specific schema. See Agentware's shared fixtures in `fixtures/toolspec/manifest-v4/` and the Acme example at `examples/tools.example.yaml`.
 
 The manifest’s `tools` list defines registered tools. A definition includes `name`, `service`, `source`, `operation_class`, `route.harness_executor`, `description`, and `enabled`. The tool name is the Kei action and permit target, exactly `tool:<name>`.
 

@@ -106,10 +106,10 @@
     {
       "id": 4,
       "prompt": "I have a Python package acme_orders with an Open WebUI Tools class. How do I register its tools in openwebui-kei using our deployment pipeline?",
-      "expected_output": "Have deployment CI/CD provide a kei.tool-manifest/v3 file and set KEI_OPENWEBUI_TOOLS_FILE to its in-container path; the installed acme_orders package supplies the Tools implementation through the kei_openwebui.tool_implementations entry point. The file is the sole definition source when set and syncs at boot.",
+      "expected_output": "Have deployment CI/CD provide a kei.tool-manifest/v4 file and set KEI_OPENWEBUI_TOOLS_FILE to its in-container path; the installed acme_orders package supplies the Tools implementation through the kei_openwebui.tool_implementations entry point. The file is the sole definition source when set and syncs at boot.",
       "expectations": [
         "The response sets KEI_OPENWEBUI_TOOLS_FILE to a manifest file path.",
-        "The response uses Agentware kei.tool-manifest/v3.",
+        "The response uses Agentware kei.tool-manifest/v4.",
         "The response says deployment CI/CD provides the file.",
         "The response connects service to an installed tool_implementations entry point.",
         "The response says the file is the only definition source when configured and sync occurs at boot."
@@ -122,9 +122,9 @@
           ]
         },
         {
-          "text": "The response uses Agentware kei.tool-manifest/v3.",
+          "text": "The response uses Agentware kei.tool-manifest/v4.",
           "contains_all": [
-            "kei.tool-manifest/v3"
+            "kei.tool-manifest/v4"
           ]
         },
         {
@@ -187,7 +187,7 @@
     {
       "id": 6,
       "prompt": "Our openwebui-kei container refuses to start after we set KEI_OPENWEBUI_TOOLS_FILE. What validation and fail-closed behavior should I check?",
-      "expected_output": "The file loader fails closed for missing or unreadable files, invalid YAML or manifest, an empty or duplicate tool list, an unavailable service implementation, and unknown method. Fix the deployment-provided v3 manifest and install the matching implementation; registration or network failure also prevents Open WebUI from serving.",
+      "expected_output": "The file loader fails closed for missing or unreadable files, invalid YAML or manifest, an empty or duplicate tool list, an unavailable service implementation, and unknown method. Fix the deployment-provided v4 manifest and install the matching implementation; registration or network failure also prevents Open WebUI from serving.",
       "expectations": [
         "The response explains malformed or missing manifest files fail startup.",
         "The response covers empty or duplicate tools and missing service implementation.",
@@ -343,7 +343,7 @@
     {
       "id": 10,
       "prompt": "Our deployment-provided Open WebUI manifest has a tool with method: acme_orders.cancel, but boot refuses to start and reports an unknown method. How should we fix the manifest?",
-      "expected_output": "The file loader fails closed when method names no public method on the installed Tools implementation. Correct the v3 manifest method to the actual public method, or remove method when the name\u2019s final segment matches it; ensure service resolves to the installed tool_implementations entry point.",
+      "expected_output": "The file loader fails closed when method names no public method on the installed Tools implementation. Correct the v4 manifest method to the actual public method, or remove method when the name\u2019s final segment matches it; ensure service resolves to the installed tool_implementations entry point.",
       "expectations": [
         "The response says unknown or invalid method stops startup.",
         "The response says method must identify a public method on the installed Tools class.",
@@ -452,6 +452,27 @@
         }
       ],
       "id": 13
+    },
+    {
+      "id": 14,
+      "prompt": "We moved to a new openwebui-kei image and the container now refuses to start. Our KEI_OPENWEBUI_TOOLS_FILE still says schema: kei.tool-manifest/v3. What do we change, and can we set sync_mode: merge while we are in there?",
+      "expected_output": "Regenerate the file as kei.tool-manifest/v4 and ship it in the same change as the image. Connector-free tools keep the harness_executor route. sync_mode is optional and must be replace; the image refuses merge because it owns its installation's tools. Restart to load the file.",
+      "expectations": [
+        "Says to regenerate the file as kei.tool-manifest/v4",
+        "Says sync_mode must be replace, not merge"
+      ],
+      "checks": [
+        {
+          "text": "Says to regenerate the file as kei.tool-manifest/v4",
+          "contains_all": [
+            "kei.tool-manifest/v4"
+          ]
+        },
+        {
+          "text": "Says sync_mode must be replace, not merge",
+          "regex": "(no|not|never|n.t|cannot|refus\\w*|reject\\w*|only)[^\\n]{0,100}\\bmerge\\b|\\bmerge\\b[^\\n]{0,100}(refus|reject|not |n.t |unsupported|invalid)|must be[^\\n]{0,20}replace"
+        }
+      ]
     }
   ]
 }

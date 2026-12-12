@@ -7,23 +7,22 @@ KeiProxyEvaluator construction in Python.
 
 Cases 16-20 cover building an agent end to end: Python model wiring and
 tool-call/reasoning parsing (16), the `tool:<name>` policy and `kei policy test`
-(17), how the v3 manifest gets loaded (18), the
+(17), how the v4 manifest gets loaded (18), the
 `agentware.eval-suite.v1` evals (19), and taking the model from a Kei model
 profile rather than the socket chat route (20).
 
-Case 18 source truth, Agentware main 6956b68 and kei-cli main 9b71cfb:
+Cases 18 and 26 source truth:
 
-- The manifest is v3. `export_kei_tool_manifest` writes only v3 (Python
-  `tools/registry.py:49-52`, TypeScript `tools/registry.ts:64`), and the SDK
-  sync sends `application/vnd.kei.tool-manifest.v3+json`
-  (`kei/tool_sync.py:63`). kei-proxy also accepts a negotiated v4
-  (kei-connector-runtime `CHANGELOG.md:44`), but Agentware never produces
-  v4, so the check requires v3.
-- `kei harness sync --harness custom --manifest` rejects the v3 export.
-  kei-cli `internal/app/harness.go:461-463` reads `route` as a string, `:548`
-  decodes it, and `:594` re-sends v2. A dry run of kei 0.3.9 on
-  `fixtures/kei/tool-manifest.v3.json` exits 2: `cannot unmarshal object
-  into Go struct field .0.route of type string`.
+- The manifest is v4, the only format Kei accepts. `export_kei_tool_manifest`
+  writes it and the SDK sync sends
+  `application/vnd.kei.tool-manifest.v4+json` (TypeScript
+  `tools/registry.ts`, `kei/toolSync.ts`; Go `tools/registry.go`,
+  `kei/toolsync/toolsync.go`). It needs an Agentware release newer than 0.20.0.
+- `kei harness sync --harness custom --manifest` sends a v4 file unchanged and
+  refuses any other schema (kei-cli `internal/app/harness.go`,
+  `parseToolManifest`). It needs a kei release newer than 0.7.2.
+- A `connector_binding` tool needs a `plan` (26). The format and its test cases
+  are in Agentware `fixtures/toolspec/manifest-v4/`.
 
 Cases 21-23 cover the OperationRunner (Agentware 0.18.0 `python/src/haikeilabs/agentware/operations/runner.py`,
 `typescript/src/operations/runner.ts`, `go/kei/operations/runner.go`, and
@@ -70,26 +69,6 @@ Rejects (wrong answers):
 - `` run_inference sends your tools to the model `` → no match
 - `` use run_inference; it passes the tools `` → no match
 - `` call run_inference with tool_specs and the model sees them `` → no match
-
-### Case 18: The response says kei harness sync --manifest does not load this manifest.
-
-New check from the case 18 source-truth fix: `kei harness sync --manifest` rejects the Agentware v3 export (kei-cli internal/app/harness.go:461-463, 548).
-
-```text
-harness sync[^\n]{0,160}(reject|fail|doesn.t (work|load|accept)|does not (work|load|accept)|can.t|cannot|not (a )?(path|option|supported|work)|string)|(reject|fail|can.t|cannot|doesn.t|does not|won.t)[^.\n]{0,80}harness sync
-```
-
-Accepts:
-
-- `` `kei harness sync --manifest` rejects the v3 export because route is a string there `` → match
-- `` kei harness sync --manifest fails on this manifest `` → match
-- `` you cannot load it with kei harness sync `` → match
-
-Rejects (wrong answers):
-
-- `` Use kei harness sync --harness custom --manifest tools.json to load it. `` → no match
-- `` An operator runs kei harness sync --manifest tool-manifest.json `` → no match
-- `` kei harness sync --manifest works for the v3 export `` → no match
 
 ### Case 20: The response says kei-proxy serve does not serve the chat completions route.
 

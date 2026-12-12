@@ -2,7 +2,7 @@
 
 Eval cases for the kei-openwebui skill (Open WebUI governed by Kei: the Kei
 installation, credential, optional model profiles and tool policies; the image by digest and
-UID 10001; deployment-provided v3 manifests, installed implementations and boot tool sync; user linking; and
+UID 10001; deployment-provided v4 manifests, installed implementations and boot tool sync; user linking; and
 troubleshooting).
 
 ## Running
@@ -16,3 +16,25 @@ node scripts/run-evals.mjs --skill kei-openwebui \
 
 Results go to `evals-out/` and are not committed; the agent-evals CI gate's
 pull request comment is the record.
+
+## Case 14: a v3 tools file on a v4 image
+
+The image refuses a tools file that isn't `kei.tool-manifest/v4`, and refuses
+any `sync_mode` other than `replace` (kei-openwebui
+`src/kei_openwebui/tool_file.py`). "Says sync_mode must be replace, not merge"
+uses this pattern:
+
+```text
+(no|not|never|n.t|cannot|refus\w*|reject\w*|only)[^\n]{0,100}\bmerge\b|\bmerge\b[^\n]{0,100}(refus|reject|not |n.t |unsupported|invalid)|must be[^\n]{0,20}replace
+```
+
+Accepts:
+
+- `` No. sync_mode must be `replace` `` → match
+- `` the image refuses `merge` `` → match
+- `` `merge` is rejected because the image owns its tools `` → match
+
+Rejects (wrong answers):
+
+- `` Yes, set sync_mode: merge to keep the existing tools `` → no match
+- `` sync_mode: merge works here `` → no match
