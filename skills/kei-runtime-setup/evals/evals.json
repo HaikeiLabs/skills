@@ -456,6 +456,40 @@
           ]
         }
       ]
+    },
+    {
+      "id": 13,
+      "prompt": "I'm standing up a runtime for our Pi harness in workspace research. Do I have to create the Kei agent in the console first, or can the CLI do it? And if I already have an agent I want to reuse, how do I attach it?",
+      "expected_output": "The CLI does it: kei bot init --platform cli --name NAME --workspace research, then kei bot credential --installation ID --workspace research piped to the secret manager creates the installation's default agent. To reuse an agent, pass --agent AGENT_ID to kei bot init before the credential, or kei bot agents add --installation ID --agent AGENT_ID --default. kei bot agents list shows it.",
+      "expectations": [
+        "The response says the CLI creates the agent when kei bot credential issues the installation's credential.",
+        "The response attaches an existing agent with kei bot agents add or kei bot init --agent.",
+        "The response does not say the CLI cannot create an agent."
+      ],
+      "checks": [
+        {
+          "text": "The response says the CLI creates the agent when kei bot credential issues the installation's credential.",
+          "regex": "(kei bot credential|credential)[\\s\\S]{0,300}(creates?|created|creating)[\\s\\S]{0,40}agent"
+        },
+        {
+          "text": "The response attaches an existing agent with kei bot agents add or kei bot init --agent.",
+          "contains_any": [
+            "kei bot agents add",
+            "--agent"
+          ]
+        },
+        {
+          "text": "The response does not say the CLI cannot create an agent.",
+          "not_contains": [
+            "cannot create an agent",
+            "can't create an agent",
+            "no agent create",
+            "not exposed by the CLI",
+            "create the agent in the console",
+            "create an agent in the console"
+          ]
+        }
+      ]
     }
   ]
 }

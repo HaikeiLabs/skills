@@ -74,7 +74,13 @@ out.
   kei-proxy older than 0.1.11 (recommend upgrading kei-proxy to 0.1.11 or
   later), agentware older than 0.4.0 (recommend upgrading agentware to 0.4.0
   or later), or no agent attached to the
-  installation (attach one in the console or with `kei bot agents add`).
+  installation (attach one with `kei bot agents add --installation ID
+  --agent AGENT_ID --default`, or in the console). Check with
+  `kei bot agents list --installation ID`: the first `kei bot credential`
+  creates the installation's default agent, so an empty list means the
+  agent was removed or the installation predates that. `kei-proxy runtime
+  bootstrap` stdout never carries `agent_id`; read it from the SDK identity
+  event or `kei bot agents list`.
   Until an agent identity exists, the harness must deny protected calls; never
   guess or supply a fallback agent ID.
 - **Every protected call is denied.** Before blaming a policy change, rule out
@@ -389,7 +395,7 @@ installation, or the versions are too old to report agent identity.
 |---|---|---|
 | `agent_id` is empty / `agents` is `[]` after `kei-proxy runtime bootstrap` | kei-proxy older than 0.1.11 (identity event does not emit agent identity) | Upgrade kei-proxy to >= 0.1.11 |
 | `agent_id` is empty / `agents` is `[]` after bootstrap with kei-proxy >= 0.1.11 | agentware SDK older than 0.4.0 (SDK does not expose `link.identity()`) | Upgrade agentware to >= 0.4.0 |
-| `agent_id` is empty / `agents` is `[]` with all versions current | No agent has been attached to the installation | In the console, attach an agent to the installation, or run `kei bot agents add --installation ID --agent AGENT_ID --default` |
+| `agent_id` is empty / `agents` is `[]` with all versions current | No agent has been attached to the installation (`kei bot agents list --installation ID` is empty) | Run `kei bot agents add --installation ID --agent AGENT_ID --default`, or attach one in the console |
 | Agent and model: 0 ready in `kei bot status` | Agent assigned but not yet initialized; model profile not resolved | Wait for agent initialization (poll `kei bot status`); if stuck, check agent configuration in console |
 
 If agent identity is unavailable, the harness must deny protected calls at the

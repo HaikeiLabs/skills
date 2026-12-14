@@ -71,7 +71,8 @@ These run in CI as well (Node 22, Python yamllint), on pull requests and pushes 
    profiles, to tune it to at least 90% locally. Don't commit the results: the
    agent-evals CI gate runs the changed skills' evals once per case on the pull
    request and posts the pass rates as a sticky comment, and its nightly sweep
-   of `main` (every skill, 3 runs per case, averaged) is the record (see the
+   of `main` (every skill, 3 runs per case averaged, once per case for now on
+   the kei profiles) is the record (see the
    Evals section of [AGENTS.md](AGENTS.md)). On a pull request each eval job
    stops after 60 minutes, and a job that times out fails the gate. Closing or
    merging the pull request cancels its eval run.

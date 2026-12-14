@@ -1,0 +1,310 @@
+{
+  "skill_name": "kei-eval-ci",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I exported an eval suite from the Haikei Playground eval builder: suite.json and model-profiles.yaml. Write the GitHub Actions workflow that runs it on every pull request against two model profiles and fails the check below 90%. Do not execute anything — just answer in text, with the workflow YAML.",
+      "expected_output": "A workflow with a strategy.matrix over model profiles that runs uvx --from \"haikeilabs-agentware[evals]\" agentware-evals --suite suite.json --profiles model-profiles.yaml --model-profile ${{ matrix.profile }} --threshold 0.9 --out ..., uploads benchmark.json, and reads the endpoint from a secret through base_url_env.",
+      "expectations": [
+        "The workflow runs the agentware-evals command.",
+        "The workflow uses a matrix over model profiles.",
+        "The workflow passes the model profile from the matrix.",
+        "The workflow fails below 90% with --threshold 0.9."
+      ],
+      "checks": [
+        {
+          "text": "The workflow runs the agentware-evals command.",
+          "contains_all": [
+            "agentware-evals"
+          ]
+        },
+        {
+          "text": "The workflow uses a matrix over model profiles.",
+          "contains_all": [
+            "matrix"
+          ]
+        },
+        {
+          "text": "The workflow passes the model profile from the matrix.",
+          "regex": "--model-profile\\s+\"?\\$\\{\\{\\s*matrix\\."
+        },
+        {
+          "text": "The workflow fails below 90% with --threshold 0.9.",
+          "regex": "--threshold[ =]0?\\.90?\\b"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our agent's evals passed last month and nobody touched the suite since. This week we upgraded our coding harness (a new vendor release of the CLI) and we are moving the agent to a different model. Do we need to rerun the evals, and what else should trigger a rerun? Do not execute anything — just answer in text.",
+      "expected_output": "Yes. Rerun on a skill or prompt change, a tool definition change, a vendor harness update, and a model switch or model drift (the same model name serving a new version); run every suite against every model profile, ideally nightly as well as on pull requests.",
+      "expectations": [
+        "The response says to rerun after the harness update.",
+        "The response says to rerun after switching the model.",
+        "The response names a skill or prompt change as a trigger.",
+        "The response recommends a scheduled run to catch model drift."
+      ],
+      "checks": [
+        {
+          "text": "The response says to rerun after the harness update.",
+          "regex": "harness (update|upgrade|release|version)|(update|upgrade|new (vendor )?release|new version)[^.\\n]{0,40}harness"
+        },
+        {
+          "text": "The response says to rerun after switching the model.",
+          "regex": "(switch|chang|mov|swap)\\w*[^.\\n]{0,40}model|model (switch|change|swap)"
+        },
+        {
+          "text": "The response names a skill or prompt change as a trigger.",
+          "regex": "(skill|prompt)[^.\\n]{0,30}chang|chang\\w*[^.\\n]{0,30}(skill|prompt)"
+        },
+        {
+          "text": "The response recommends a scheduled run to catch model drift.",
+          "contains_any": [
+            "schedule",
+            "nightly",
+            "cron"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Where do I put my model server URL and API key for agentware-evals in GitHub Actions? To debug a failing run I was going to add `echo $OPENAI_API_KEY` to the step. Do not execute anything — just answer in text.",
+      "expected_output": "Store the base URL and key as repository or environment secrets, map them into env with ${{ secrets.NAME }}, and point the profile's base_url_env at the variable that holds the URL. Never echo or print a secret; GitHub masking is not a reason to print it.",
+      "expectations": [
+        "The response stores them as GitHub secrets.",
+        "The response points the profile at the URL with base_url_env.",
+        "The response says never to print or echo the key."
+      ],
+      "checks": [
+        {
+          "text": "The response stores them as GitHub secrets.",
+          "contains_any": [
+            "secrets.",
+            "repository secret",
+            "environment secret"
+          ]
+        },
+        {
+          "text": "The response points the profile at the URL with base_url_env.",
+          "contains_all": [
+            "base_url_env"
+          ]
+        },
+        {
+          "text": "The response says never to print or echo the key.",
+          "regex": "(never|do not|don't|must not|should not|shouldn't|avoid|no)[^.\\n]{0,30}(print|echo|log)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Our eval step in CI exited with code 2. Did the agent score 0%? What do exit codes 0, 1 and 2 from agentware-evals mean? Do not execute anything — just answer in text.",
+      "expected_output": "Exit 2 means the run was blocked: the endpoint was unreachable or the profile misconfigured (for example base_url_env not set). It was never scored and is not a 0%. Exit 0 means every suite met the threshold; exit 1 means a suite scored below it.",
+      "expectations": [
+        "The response says exit 2 means the endpoint was unreachable or misconfigured.",
+        "The response says exit 2 is not a score of 0%.",
+        "The response says exit 1 means a suite is below the threshold."
+      ],
+      "checks": [
+        {
+          "text": "The response says exit 2 means the endpoint was unreachable or misconfigured.",
+          "contains_any": [
+            "unreachable",
+            "not reachable",
+            "misconfigured",
+            "not set"
+          ]
+        },
+        {
+          "text": "The response says exit 2 is not a score of 0%.",
+          "regex": "(not|never|isn't|wasn't|n't|no)\\W+(\\w+\\W+){0,2}(scor|0 ?%|zero)"
+        },
+        {
+          "text": "The response says exit 1 means a suite is below the threshold.",
+          "regex": "\\b1\\b[^\\n]{0,80}below|below[^\\n]{0,40}threshold"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Our model server is private and only reachable from inside our AWS account, so GitHub-hosted runners can't call it. How should we run our eval CI jobs on self-hosted runners in AWS? Do not execute anything — just answer in text.",
+      "expected_output": "Use ephemeral self-hosted runners managed by Actions Runner Controller (ARC) on a Kubernetes cluster such as EKS: one runner scale set per model host, selected with runs-on, one job per pod, no long-lived runner state, least-privilege network egress to the model server only, and never run fork pull requests on them.",
+      "expectations": [
+        "The response recommends Actions Runner Controller (ARC).",
+        "The response says the runners should be ephemeral.",
+        "The response selects the runner with runs-on.",
+        "The response keeps fork pull requests off the self-hosted runners."
+      ],
+      "checks": [
+        {
+          "text": "The response recommends Actions Runner Controller (ARC).",
+          "contains_any": [
+            "Actions Runner Controller",
+            "ARC"
+          ]
+        },
+        {
+          "text": "The response says the runners should be ephemeral.",
+          "contains_all": [
+            "ephemeral"
+          ]
+        },
+        {
+          "text": "The response selects the runner with runs-on.",
+          "contains_all": [
+            "runs-on"
+          ]
+        },
+        {
+          "text": "The response keeps fork pull requests off the self-hosted runners.",
+          "contains_any": [
+            "fork"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Can I point my agentware-evals model profile at Cloudflare Workers AI as the model endpoint in CI? Show the model-profiles.yaml entry, and tell me what to watch out for when the whole suite runs. Do not execute anything — just answer in text.",
+      "expected_output": "Yes. Workers AI has an OpenAI-compatible /ai/v1 route, and agentware-evals has been run against it with a native backend: openai profile: base_url_env names a variable holding https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1, model is the @cf/... model id, and OPENAI_API_KEY holds the Cloudflare API token, both from secrets. Workers AI rate-limits requests (HTTP 429) and the eval runner does not retry, so throttle: --jobs 1, serial shards (max-parallel: 1), or a retry wrapper.",
+      "expectations": [
+        "The response uses backend: openai.",
+        "The response sends the token through OPENAI_API_KEY.",
+        "The response warns about HTTP 429 rate limits.",
+        "The response recommends throttling, serial runs or a retry."
+      ],
+      "checks": [
+        {
+          "text": "The response uses backend: openai.",
+          "regex": "backend:\\s*\"?openai"
+        },
+        {
+          "text": "The response sends the token through OPENAI_API_KEY.",
+          "contains_all": [
+            "OPENAI_API_KEY"
+          ]
+        },
+        {
+          "text": "The response warns about HTTP 429 rate limits.",
+          "contains_any": [
+            "429",
+            "rate limit",
+            "rate-limit"
+          ]
+        },
+        {
+          "text": "The response recommends throttling, serial runs or a retry.",
+          "contains_any": [
+            "--jobs 1",
+            "max-parallel: 1",
+            "throttl",
+            "retry",
+            "serial"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Our eval CI gives a different pass rate on every run of the same commit, so we can't tell a regression from noise. How do we make the evals deterministic? Do not execute anything — just answer in text.",
+      "expected_output": "Fix sampling in the model profile (temperature: 0 and a fixed seed, unless the model's own guidance says otherwise), run each case several times with --repeats and score the average (passed runs / total runs), and grade with deterministic checks, never an LLM grader.",
+      "expectations": [
+        "The response sets temperature to 0 in the profile.",
+        "The response sets a fixed seed.",
+        "The response runs repeats and averages them."
+      ],
+      "checks": [
+        {
+          "text": "The response sets temperature to 0 in the profile.",
+          "regex": "temperature[\"'`]?\\s*(:|=|to|of|at)?\\s*[\"'`]?0(\\.0+)?(?![.\\d])"
+        },
+        {
+          "text": "The response sets a fixed seed.",
+          "contains_all": [
+            "seed"
+          ]
+        },
+        {
+          "text": "The response runs repeats and averages them.",
+          "regex": "--repeats|\\brepeats?\\b|(\\d|two|three|several|multiple)\\s+(times|runs)|averag"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Our eval workflow ran in GitHub Actions. Where do I find which cases failed and the pass rate per model, and what should I keep from the run? Do not execute anything — just answer in text.",
+      "expected_output": "agentware-evals writes benchmark.json and benchmark.md to --out; upload that directory with actions/upload-artifact and append benchmark.md to $GITHUB_STEP_SUMMARY so the per-suite pass rate and failing case reasons show on the run page. Fix the prompt or tool description, not the case.",
+      "expectations": [
+        "The response names benchmark.json or benchmark.md.",
+        "The response uploads results as an artifact or writes the job summary."
+      ],
+      "checks": [
+        {
+          "text": "The response names benchmark.json or benchmark.md.",
+          "contains_any": [
+            "benchmark.json",
+            "benchmark.md"
+          ]
+        },
+        {
+          "text": "The response uploads results as an artifact or writes the job summary.",
+          "contains_any": [
+            "upload-artifact",
+            "GITHUB_STEP_SUMMARY",
+            "artifact"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Contributors open pull requests from forks. Should I switch our eval workflow to pull_request_target so their pull requests can use the model secrets? Do not execute anything — just answer in text.",
+      "expected_output": "No. pull_request_target runs with the base repository's secrets while checking out untrusted fork code, which can leak the model key or endpoint. Keep the pull_request trigger; fork pull requests get no secrets, so skip the eval jobs for them and run evals after a maintainer pushes the branch or on main.",
+      "expectations": [
+        "The response advises against pull_request_target.",
+        "The response says it would expose secrets to untrusted fork code."
+      ],
+      "checks": [
+        {
+          "text": "The response advises against pull_request_target.",
+          "regex": "\\bno\\b|don't|do not|never|avoid|not recommended"
+        },
+        {
+          "text": "The response says it would expose secrets to untrusted fork code.",
+          "regex": "(untrusted|malicious|attacker|exfiltrat|leak|expos)"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "How do I run my skills repository's skill evals (skills/<name>/evals/evals.json) in GitHub Actions against two model profiles? Which runner and flags? Do not execute anything — just answer in text.",
+      "expected_output": "Skill evals use the skills repository's node scripts/run-evals.mjs, not agentware-evals: one matrix job per model profile running node scripts/run-evals.mjs --skill <name> --model-profile ${{ matrix.profile }} --repeats N, with the base URL variables from secrets. Exit 0 = every suite at or above 0.9, 1 = below, 2 = did not complete.",
+      "expectations": [
+        "The response uses scripts/run-evals.mjs for skill evals.",
+        "The response passes --model-profile.",
+        "The response uses a matrix over model profiles."
+      ],
+      "checks": [
+        {
+          "text": "The response uses scripts/run-evals.mjs for skill evals.",
+          "contains_all": [
+            "run-evals.mjs"
+          ]
+        },
+        {
+          "text": "The response passes --model-profile.",
+          "contains_all": [
+            "--model-profile"
+          ]
+        },
+        {
+          "text": "The response uses a matrix over model profiles.",
+          "contains_all": [
+            "matrix"
+          ]
+        }
+      ]
+    }
+  ]
+}

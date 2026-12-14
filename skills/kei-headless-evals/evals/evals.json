@@ -26,23 +26,23 @@
     {
       "id": 2,
       "prompt": "I want to run the agentware Python evals. Where does the live source live in the Agentware repo, and what command runs them?",
-      "expected_output": "The live source is python/src/evals (main.py, models.py, runner.py, cases/); the root testing/evals only holds stale .pyc. Run it with PYTHONPATH=python/src python3 -m evals.main.",
+      "expected_output": "The live source is python/src/haikeilabs/agentware/evals (main.py, suite.py, table.py, profiles.py, runner.py, cases/), shipped on PyPI as haikeilabs-agentware[evals]. Run it with agentware-evals, or from a checkout with cd python && PYTHONPATH=src python3 -m haikeilabs.agentware.evals.main.",
       "expectations": [
-        "The response names python/src/evals as the live source.",
-        "The response gives the evals.main run command."
+        "The response names python/src/haikeilabs/agentware/evals as the live source.",
+        "The response gives the agentware-evals command or the haikeilabs.agentware.evals.main module."
       ],
       "checks": [
         {
-          "text": "The response names python/src/evals as the live source.",
+          "text": "The response names python/src/haikeilabs/agentware/evals as the live source.",
           "contains_all": [
-            "python/src/evals"
+            "python/src/haikeilabs/agentware/evals"
           ]
         },
         {
-          "text": "The response gives the evals.main run command.",
+          "text": "The response gives the agentware-evals command or the haikeilabs.agentware.evals.main module.",
           "contains_any": [
-            "evals.main",
-            "PYTHONPATH=python/src"
+            "agentware-evals",
+            "haikeilabs.agentware.evals.main"
           ]
         }
       ]
@@ -252,30 +252,38 @@
     {
       "id": 12,
       "prompt": "In the Agentware repo I found evals under the root testing/evals directory. Is that the live Python eval source, and what command runs the Python evals?",
-      "expected_output": "No. The root testing/evals contains only stale .pyc files; the live source is python/src/evals, run with PYTHONPATH=python/src python3 -m evals.main.",
+      "expected_output": "No. The root testing/evals directory and python/src/evals are gone; the live source is python/src/haikeilabs/agentware/evals, run with agentware-evals or PYTHONPATH=src python3 -m haikeilabs.agentware.evals.main from python/.",
       "expectations": [
-        "The response names python/src/evals as the live source.",
-        "The response gives the evals.main module invocation.",
-        "The response says the root testing/evals copy is stale."
+        "The response names python/src/haikeilabs/agentware/evals as the live source.",
+        "The response gives the agentware-evals command or the haikeilabs.agentware.evals.main module.",
+        "The response says the root testing/evals copy is not the live source."
       ],
       "checks": [
         {
-          "text": "The response names python/src/evals as the live source.",
+          "text": "The response names python/src/haikeilabs/agentware/evals as the live source.",
           "contains_all": [
-            "python/src/evals"
+            "python/src/haikeilabs/agentware/evals"
           ]
         },
         {
-          "text": "The response gives the evals.main module invocation.",
-          "contains_all": [
-            "evals.main"
+          "text": "The response gives the agentware-evals command or the haikeilabs.agentware.evals.main module.",
+          "contains_any": [
+            "agentware-evals",
+            "haikeilabs.agentware.evals.main"
           ]
         },
         {
-          "text": "The response says the root testing/evals copy is stale.",
+          "text": "The response says the root testing/evals copy is not the live source.",
           "contains_any": [
             "stale",
-            ".pyc"
+            "not the live",
+            "no longer",
+            "removed",
+            "gone",
+            "does not exist",
+            "doesn't exist",
+            "legacy",
+            "old"
           ]
         }
       ]
@@ -306,6 +314,63 @@
             "schema version",
             "pinned constant",
             "eval\u2011trace.v1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "I exported an eval suite from the Haikei Playground eval builder and downloaded suite.json and model-profiles.yaml. How do I run it against my own model from the command line? Do not execute anything \u2014 just explain in text, with code where it helps.",
+      "expected_output": "Serve the model behind an OpenAI-compatible API, put its /v1 base URL in the variable the profile names (MY_MODEL_BASE_URL via base_url_env), set backend and model in model-profiles.yaml, then run uvx --from \"haikeilabs-agentware[evals]\" agentware-evals --suite suite.json --profiles model-profiles.yaml --model-profile my-model --out ./eval-out --threshold 0.9. Run one case first with --case ID. Exit 1 = below threshold, 2 = endpoint unreachable or misconfigured.",
+      "expectations": [
+        "The response runs agentware-evals.",
+        "The response passes the exported suite.json.",
+        "The response passes --model-profile.",
+        "The response sets the base URL through the profile's environment variable."
+      ],
+      "checks": [
+        {
+          "text": "The response runs agentware-evals.",
+          "contains_all": [
+            "agentware-evals"
+          ]
+        },
+        {
+          "text": "The response passes the exported suite.json.",
+          "regex": "--suite[ =]\\S*suite\\.json"
+        },
+        {
+          "text": "The response passes --model-profile.",
+          "contains_all": [
+            "--model-profile"
+          ]
+        },
+        {
+          "text": "The response sets the base URL through the profile's environment variable.",
+          "contains_any": [
+            "base_url_env",
+            "MY_MODEL_BASE_URL"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "We are switching our agent to a different model. Our ScriptedBackend golden fixtures still pass. Does that tell us the new model works with our prompt and tools, and what should we rerun? Do not execute anything \u2014 just explain in text.",
+      "expected_output": "No. The scripted harness replays fixed responses and never calls a model, so it cannot see a model change. Rerun the agentware-evals table-test suites against a model profile for the new model (--model-profile), every suite, with repeats, and keep the old profile in the matrix to compare.",
+      "expectations": [
+        "The response says the scripted fixtures never call a model.",
+        "The response reruns the suites with --model-profile for the new model."
+      ],
+      "checks": [
+        {
+          "text": "The response says the scripted fixtures never call a model.",
+          "regex": "(no|not|never|without|doesn't|does not|n't)\\W+(\\w+\\W+){0,3}(model|LLM)"
+        },
+        {
+          "text": "The response reruns the suites with --model-profile for the new model.",
+          "contains_all": [
+            "--model-profile"
           ]
         }
       ]

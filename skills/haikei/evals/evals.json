@@ -388,6 +388,100 @@
           ]
         }
       ]
+    },
+    {
+      "id": 13,
+      "prompt": "Which Haikei skills cover creating a Kei agent for a new runtime installation from the terminal, and is that a console-only job?",
+      "expected_output": "Not console-only: load kei-cli and kei-runtime-setup. kei bot init creates the installation and the first kei bot credential creates its agent (kei connect HARNESS does both); kei bot agents add attaches an existing one.",
+      "expectations": [
+        "The response routes to kei-cli.",
+        "The response names kei bot credential or kei connect as what creates the agent.",
+        "The response does not say the CLI cannot create an agent."
+      ],
+      "checks": [
+        {
+          "text": "The response routes to kei-cli.",
+          "contains_all": [
+            "kei-cli"
+          ]
+        },
+        {
+          "text": "The response names kei bot credential or kei connect as what creates the agent.",
+          "contains_any": [
+            "kei bot credential",
+            "kei connect"
+          ]
+        },
+        {
+          "text": "The response does not say the CLI cannot create an agent.",
+          "not_contains": [
+            "cannot create an agent",
+            "can't create an agent",
+            "no agent create",
+            "not exposed by the CLI",
+            "create the agent in the console",
+            "create an agent in the console"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "I want to run my agent evals in GitHub Actions on every pull request. Which Haikei skill should I load? Do not execute anything \u2014 just answer in text.",
+      "expected_output": "Load kei-eval-ci: a GitHub Actions workflow with a matrix over model profiles running agentware-evals with a pass threshold. Writing the cases is test-agents.",
+      "expectations": [
+        "The response routes to the kei-eval-ci skill.",
+        "The response mentions a matrix of model profiles or the agentware-evals runner."
+      ],
+      "checks": [
+        {
+          "text": "The response routes to the kei-eval-ci skill.",
+          "contains_all": [
+            "kei-eval-ci"
+          ]
+        },
+        {
+          "text": "The response mentions a matrix of model profiles or the agentware-evals runner.",
+          "contains_any": [
+            "matri",
+            "model profile",
+            "model-profile",
+            "agentware-evals"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "We keep switching the model behind our agent. Which Haikei skill helps us catch skill regressions when we switch models, by running the same evals against every model automatically? Do not execute anything \u2014 just answer in text.",
+      "expected_output": "Load kei-eval-ci: rerun every suite across a matrix of model profiles on pull requests, nightly, and on demand after a model switch. Choosing which model an agent uses is kei-model-profiles.",
+      "expectations": [
+        "The response routes to the kei-eval-ci skill."
+      ],
+      "checks": [
+        {
+          "text": "The response routes to the kei-eval-ci skill.",
+          "contains_all": [
+            "kei-eval-ci"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "Our model server is private, so I need to set up eval CI on self-hosted runners. Which Haikei skill covers that? Do not execute anything \u2014 just answer in text.",
+      "expected_output": "Load kei-eval-ci: ephemeral self-hosted runners (Actions Runner Controller on a Kubernetes cluster such as EKS), selected with runs-on, with the endpoint from secrets. This is not a Kei runtime installation (kei-runtime-setup).",
+      "expectations": [
+        "The response routes to the kei-eval-ci skill."
+      ],
+      "checks": [
+        {
+          "text": "The response routes to the kei-eval-ci skill.",
+          "contains_all": [
+            "kei-eval-ci"
+          ]
+        }
+      ]
     }
   ]
 }

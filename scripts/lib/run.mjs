@@ -137,8 +137,20 @@ export function stripAnsi(text) {
   return String(text ?? '').replace(ANSI, '');
 }
 
+// How much of a failed run's stderr the run log keeps: enough for an error
+// dump (opencode prints a provider error as multi-line JSON).
+export const STDERR_TAIL_LINES = 20;
+
+// The last `lines` non-blank stderr lines, colour codes removed.
+export function stderrTail(text, lines = STDERR_TAIL_LINES) {
+  return stripAnsi(text).split('\n').map((line) => line.trimEnd()).filter((line) => line.trim()).slice(-lines);
+}
+
+// The last line that says something: a JSON dump ends in a lone "]" or "}",
+// so prefer the last line with a letter or digit, else the last non-blank one.
 function lastLine(text) {
-  return stripAnsi(text).split('\n').map((line) => line.trim()).filter(Boolean).pop() ?? null;
+  const lines = stripAnsi(text).split('\n').map((line) => line.trim()).filter(Boolean);
+  return lines.findLast((line) => /[\p{L}\p{N}]/u.test(line)) ?? lines.at(-1) ?? null;
 }
 
 // The error to report for a run that did not finish: killed at the timeout

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeBenchmark } from './benchmark.mjs';
-import { DEFAULT_RUN_TIMEOUT_SECONDS, noAnswer, parseModelProfile, resolveRunTimeoutSeconds, runCommand, runError, stripAnsi,
+import { DEFAULT_RUN_TIMEOUT_SECONDS, noAnswer, parseModelProfile, resolveRunTimeoutSeconds, runCommand, runError, STDERR_TAIL_LINES, stderrTail, stripAnsi,
   timeoutSummary, timingRecord } from './run.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -38,7 +38,8 @@ test('the agent-evals gate runs exactly the shipped Kei profiles', () => {
 });
 
 test('the Kei CI profiles name their Kei profile by model and fix sampling, seed and run timeout', () => {
-  const got = Object.fromEntries(['kei-gemini-flash', 'kei-bedrock-qwen3-coder', 'kei-glm-5.3-flash', 'kei-qwen3.8-27b']
+  const got = Object.fromEntries(['kei-gemini-flash', 'kei-bedrock-qwen3-coder', 'kei-glm-5.3-flash', 'kei-qwen3.8-27b',
+    'kei-cf-glm-5.3', 'kei-cf-qwen3.8-27b']
     .map((name) => {
       const p = parseModelProfile(profiles, name);
       return [name, [p.backend, p.keiModelProfile, p.runTimeoutSeconds, p.temperature, p.topP, p.topK, p.seed, p.thinking]];
@@ -49,6 +50,9 @@ test('the Kei CI profiles name their Kei profile by model and fix sampling, seed
     'kei-bedrock-qwen3-coder': ['kei', 'qwen3-coder-480b', 1800, 0, undefined, undefined, 42, undefined],
     'kei-glm-5.3-flash': ['kei', 'glm-5.3-flash', 1800, 0, undefined, undefined, 42, true],
     'kei-qwen3.8-27b': ['kei', 'qwen3.8-27b', 1800, 0.6, 0.95, 20, 42, true],
+    // Workers AI: the same models, by their cf-* Kei profiles (workspace ci).
+    'kei-cf-glm-5.3': ['kei', 'cf-glm-5.3', 1800, 0, undefined, undefined, 42, true],
+    'kei-cf-qwen3.8-27b': ['kei', 'cf-qwen3.8-27b', 1800, 0.6, 0.95, 20, 42, true],
   });
 });
 
@@ -208,6 +212,26 @@ test('a clean exit with no answer is a failed run, not an error', () => {
   assert.equal(noAnswer({ code: 1, stderr, timedOut: false }, ''), null);
   assert.equal(noAnswer({ code: null, stderr, timedOut: true }, ''), null);
   assert.equal(runError({ code: 2, stderr, timedOut: false }), 'exit 2: → Skill "kei-proxy"');
+});
+
+// opencode prints a provider error as a JSON dump, so its last line is a lone
+// bracket; the reason must name the error, not "]".
+test('a non-zero exit is reported by its last informative stderr line', () => {
+  const stderr = 'Error: AI_APICallError: Bad Request\n{\n  "errors": [\n    "Unknown name \\"seed\\""\n  ]\n}\n]\n';
+  assert.equal(runError({ code: 1, stderr, timedOut: false }), 'exit 1: "Unknown name \\"seed\\""');
+  assert.equal(runError({ code: 1, stderr: ']\n}\n', timedOut: false }), 'exit 1: }');
+});
+
+test('stderrTail keeps the last 20 non-blank lines without colour codes', () => {
+  const lines = Array.from({ length: 30 }, (_, i) => `\u001b[0mline ${i + 1}  `);
+  const tail = stderrTail(`${lines.join('\n\n')}\n`);
+  assert.equal(STDERR_TAIL_LINES, 20);
+  assert.equal(tail.length, 20);
+  assert.equal(tail[0], 'line 11');
+  assert.equal(tail.at(-1), 'line 30');
+  assert.deepEqual(stderrTail('a\nb\nc', 2), ['b', 'c']);
+  assert.deepEqual(stderrTail(''), []);
+  assert.deepEqual(stderrTail(undefined), []);
 });
 
 test('stripAnsi removes colour codes', () => {
