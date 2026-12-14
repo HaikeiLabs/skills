@@ -32,7 +32,7 @@ whichever harness you work in (Claude Code, Codex, opencode).
 5. **One run on pull requests, three nightly; `evals:tuning` while tuning**
    (owner decision 2026-10-13, HAI-521). The gate runs the changed suites once
    per case on a pull request, and every suite 3 times per case nightly on
-   `main` (09:00 UTC, or by hand with workflow_dispatch). For now the kei
+   `main` (15:00 UTC, or by hand with workflow_dispatch). For now the kei
    model profiles run each case once nightly too (`EVAL_REPEATS_BY_PROFILE` in
    the workflow): at 3 runs the sweep needs more runner time than a day has.
    The nightly sweep is the record: a failing sweep opens or updates the "Nightly agent evals
