@@ -265,11 +265,12 @@
     },
     {
       "id": 10,
-      "prompt": "In agentware 0.7.0 Python, which ToolRegistry method produces the tool manifest an admin loads into the Kei catalog, and what happens to registered tools that don't declare a KeiScope?",
-      "expected_output": "ToolRegistry.export_kei_tool_manifest() (ExportKeiToolManifest in Go, exportKeiToolManifest in TS) emits deterministic JSON sorted by tool name; tools that do not implement GovernedTool / kei_scope() are silently omitted from the manifest but keep working locally. The admin loads it with kei tools import --file.",
+      "prompt": "In Agentware 0.21.0 Python, which ToolRegistry method produces the tool manifest for Kei, and what happens to a tool I added with registry.register(tool) and nothing else?",
+      "expected_output": "ToolRegistry.export_kei_tool_manifest() (ExportKeiToolManifest in Go, exportKeiToolManifest in TS) emits a kei.tool-manifest/v4 document sorted by tool name. Only tools registered with route metadata (service, source, operation_class, route, and a plan for a connector tool) appear: registry.register(tool, registration). A tool added without it is left out of the manifest and keeps working locally, even if it declares a KeiScope.",
       "expectations": [
         "names export_kei_tool_manifest",
-        "says tools without a KeiScope are omitted from the manifest"
+        "says a tool registered without route metadata is left out of the manifest",
+        "says the registration metadata, with its route, puts the tool in the manifest"
       ],
       "checks": [
         {
@@ -281,7 +282,7 @@
           ]
         },
         {
-          "text": "says tools without a KeiScope are omitted from the manifest",
+          "text": "says a tool registered without route metadata is left out of the manifest",
           "contains_any": [
             "omitted",
             "excluded",
@@ -289,8 +290,15 @@
             "not included",
             "skipped",
             "omits",
-            "excludes"
+            "excludes",
+            "leaves out",
+            "not appear",
+            "n't appear"
           ]
+        },
+        {
+          "text": "says the registration metadata, with its route, puts the tool in the manifest",
+          "regex": "(metadata|registration|second argument|registered with)[\\s\\S]{0,200}\\b(route|harness_executor|connector_binding)\\b|\\b(route|harness_executor|connector_binding)\\b[\\s\\S]{0,200}(metadata|registration|second argument)"
         }
       ]
     },
@@ -365,7 +373,7 @@
     {
       "id": 14,
       "prompt": "My Python agent harness will run in a container next to `kei-proxy serve`. How should it connect to kei-proxy for tool authorization, and what does it have to do before it starts serving requests?",
-      "expected_output": "Uses the agentware socket client: sync the tool manifest first with sync_tool_manifest (ToolManifestSyncConfig.from_env), which rejects or refuses an empty manifest and must stop the harness from serving on failure; then select_authorization_client with KEI_RUNTIME_SOCKET_PATH set so the socket client (KeiProxySocketAuthorizeClient, sessions via open_session) is used; wrap it in KeiProxyEvaluator. Imports from haikeilabs.agentware.kei (pedro_agentware.kei is a deprecated shim). The kei-proxy authorize CLI is only the fallback when no daemon runs. Choose either the SDK control-plane sync helper or agentware 0.11.0 can register typed ToolSpec declarations over the local socket with POST /v1/tools:register (Python register_tool_specs, TypeScript registerToolSpecs, Go toolsync.SocketRegistrar); operators can also run kei harness sync --harness custom --manifest tools.json on a kei.tool-manifest/v4 file, with a kei release newer than 0.7.2.",
+      "expected_output": "Uses the agentware socket client: sync the tool manifest first with sync_tool_manifest (ToolManifestSyncConfig.from_env), which rejects or refuses an empty manifest and must stop the harness from serving on failure; then select_authorization_client with KEI_RUNTIME_SOCKET_PATH set so the socket client (KeiProxySocketAuthorizeClient, sessions via open_session) is used; wrap it in KeiProxyEvaluator. Imports from haikeilabs.agentware.kei (pedro_agentware.kei is a deprecated shim). The kei-proxy authorize CLI is only the fallback when no daemon runs. Choose either the SDK control-plane sync helper or agentware 0.11.0 can register typed ToolSpec declarations over the local socket with POST /v1/tools:register (Python register_tool_specs, TypeScript registerToolSpecs, Go toolsync.SocketRegistrar); operators can also run kei harness sync --harness custom --manifest tools.json on a kei.tool-manifest/v4 file, with kei 0.8.0 or later.",
       "expectations": [
         "syncs the tool manifest with sync_tool_manifest before serving",
         "selects the socket client with select_authorization_client and KEI_RUNTIME_SOCKET_PATH",
@@ -512,7 +520,7 @@
     {
       "id": 18,
       "prompt": "My Agentware ToolRegistry exported a tool manifest. How does it get loaded into Kei? Is it kei tools import, or can an operator use kei harness sync --manifest?",
-      "expected_output": "kei has no tools import command. The manifest is kei.tool-manifest/v4, the only format Kei accepts. The harness registers it before serving with register_tool_specs over the socket (POST /v1/tools:register) or sync_tool_manifest / sync_manifest_path (PUT /api/v1/runtime/tools). An operator can also load the file with kei harness sync --harness custom --manifest tools.json, which needs a kei release newer than 0.7.2.",
+      "expected_output": "kei has no tools import command. The manifest is kei.tool-manifest/v4, the only format Kei accepts. The harness registers it before serving with register_tool_specs over the socket (POST /v1/tools:register) or sync_tool_manifest / sync_manifest_path (PUT /api/v1/runtime/tools). An operator can also load the file with kei harness sync --harness custom --manifest tools.json, which needs kei 0.8.0 or later.",
       "expectations": [
         "The response says there is no kei tools import command.",
         "The response says the manifest is kei.tool-manifest/v4.",
@@ -546,7 +554,7 @@
           "text": "The response says an operator can load the file with kei harness sync and names the kei version it needs.",
           "contains_all": [
             "kei harness sync --harness custom --manifest",
-            "0.7.2"
+            "0.8.0"
           ]
         }
       ]

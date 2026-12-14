@@ -47,8 +47,8 @@ skills plugin and is loaded by your agent alongside the skills it routes to
   consult installed help for exact options. When choosing a harness kind, state
   that API/catalog kind custom maps only to SDK (Agentware), not Pi or Open
   WebUI, and give `kei harness add --kind custom` plus
-  `kei harness sync --harness custom --manifest tools.json`, which needs a kei
-  release newer than 0.7.2 (verify installed help for exact flags). The file
+  `kei harness sync --harness custom --manifest tools.json`, which needs kei
+  0.8.0 or later (verify installed help for exact flags). The file
   must be `kei.tool-manifest/v4`, the format the Agentware SDK exports. An SDK
   harness can also register its tools itself, with `register_tool_specs`
   over the kei-proxy socket or `sync_tool_manifest` (see `agentware-sdk`).

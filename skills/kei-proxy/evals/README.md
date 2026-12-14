@@ -43,8 +43,8 @@ both steps for a planned `connector_binding` tool (20).
 
 Case 22 covers loading an exported manifest file: it must be
 `kei.tool-manifest/v4`, the harness registers it or an operator runs
-`kei harness sync --harness custom --manifest`, and that command needs a kei
-release newer than 0.7.2 (kei-cli `internal/app/harness.go`,
+`kei harness sync --harness custom --manifest`, and that command needs kei
+0.8.0 or later (kei-cli `internal/app/harness.go`,
 `parseToolManifest`).
 
 ## Results

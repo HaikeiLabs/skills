@@ -66,7 +66,7 @@ matching Agentware SDK README for release-specific behavior. For example,
 | Kei docs | `https://docs.haikeilabs.com/kei/runtime/tenant-runtime` | Runtime env, bootstrap output, container build |
 | Kei docs | `https://docs.haikeilabs.com/kei/audit/logs` | `collector` |
 | Published release | `https://kei-cli-releases.s3.us-east-1.amazonaws.com/kei-cli/latest.txt` | Current released version and installer |
-| SDK and socket contract | `docs/kei-runtime-socket-parity.md` and `fixtures/toolspec/manifest-v4/README.md` in the public Agentware repository | Per-language socket client, sessions, authorization, registration, selectors and tool sync |
+| SDK and socket contract | `docs/kei-runtime-socket-parity.md` and `docs/tool-manifest-versions.md` in the public Agentware repository | Per-language socket client, sessions, authorization, registration, selectors and tool sync |
 
 Append `.md` to any docs page URL for the raw page.
 
@@ -182,8 +182,8 @@ Sync the `kei.tool-manifest/v4` tool manifest before
    `$KEI_RUNTIME_CONTROL_PLANE_URL/api/v1/runtime/tools` with the runtime token
    and refuses an empty manifest. An operator can instead load an exported
    `kei.tool-manifest/v4` file with
-   `kei harness sync --harness custom --manifest tools.json`, which needs a kei
-   release newer than 0.7.2. If registration or sync fails, do not serve.
+   `kei harness sync --harness custom --manifest tools.json`, which needs kei
+   0.8.0 or later. If registration or sync fails, do not serve.
 2. **Select the client.** `select_authorization_client` /
    `selectAuthorizationClient` / `runtimesocket.SelectAuthorizationClient`
    returns the socket client when a socket path is configured explicitly (the
@@ -556,7 +556,7 @@ writing config or code:
 The socket contract is documented in
 The public Agentware repository documents the socket client, sessions, selector,
 tool registration and sync in `docs/kei-runtime-socket-parity.md` and
-`fixtures/toolspec/manifest-v4/README.md`.
+`docs/tool-manifest-versions.md`.
 
 Choose the mode once, at startup, through the selector: **a configured socket
 that is down is a refusal (`proxy_unavailable`), never a silent fall back** to

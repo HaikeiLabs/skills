@@ -25,9 +25,9 @@ file.
   ```
 
 - **The manifest is `kei.tool-manifest/v4`, the only format Kei accepts.**
-  `export_kei_tool_manifest()` writes it (Agentware newer than 0.20.0). Wire
-  examples are in `fixtures/toolspec/manifest-v4/valid/`, and the rules are in
-  `fixtures/toolspec/manifest-v4/README.md`.
+  `export_kei_tool_manifest()` writes it (Agentware 0.21.0 or later).
+  Wire examples are in `fixtures/toolspec/manifest-v4/valid/`, and the rules are
+  in `docs/tool-manifest-versions.md`.
 - **Registration is not a grant.** Register before serving, either with
   `register_tool_specs(client, specs)` over the socket (Python argument
   order, `toolspec/__init__.py:303`; TypeScript is
@@ -118,8 +118,8 @@ file.
   `sync_manifest_path` (Python `kei/tool_sync.py`; media type
   `application/vnd.kei.tool-manifest.v4+json`). `kei` has no `tools
   import` command. An operator can load a v4 file with
-  `kei harness sync --harness custom --manifest tools.json`, which needs a kei
-  release newer than 0.7.2.
+  `kei harness sync --harness custom --manifest tools.json`, which needs kei 0.8.0
+  or later.
 - **First live run:**
   1. `kei bot init --platform cli --name NAME`
   2. `kei bot credential` into a 0600 file or a secret manager

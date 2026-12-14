@@ -192,8 +192,8 @@ The deprecated `policies` alias and `harness` commands accept `--api-url URL` to
 default control-plane URL.
 
 For a custom SDK harness, `kei harness sync --harness custom --manifest
-tools.json` registers local tool metadata from a `kei.tool-manifest/v4` file (a
-kei release newer than 0.7.2). Agentware can also
+tools.json` registers local tool metadata from a `kei.tool-manifest/v4` file
+(kei 0.8.0 or later). Agentware can also
 register `ToolSpec` declarations through the runtime socket at
 `POST /v1/tools:register`.
 
@@ -410,7 +410,7 @@ kei harness sync --harness claude_code
 **Custom/SDK harnesses** need explicit registration first:
 
 Register custom tools with `kei harness sync --harness custom --manifest
-tools.json` (a kei release newer than 0.7.2) or Agentware `ToolSpec` over
+tools.json` (kei 0.8.0 or later) or Agentware `ToolSpec` over
 `POST /v1/tools:register`.
 
 ```sh

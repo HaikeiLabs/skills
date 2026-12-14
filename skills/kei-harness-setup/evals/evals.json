@@ -404,7 +404,7 @@
     {
       "id": 12,
       "prompt": "I am choosing a Kei harness. List all seven user-facing harness types and say when to choose each. Explain which type the API/catalog calls kind custom, give its registration command, and show the manifest sync command and minimum kei version. Do not execute anything.",
-      "expected_output": "Names SDK (Agentware), Claude Code, Codex, Pi, OpenCode, Cursor, and Open WebUI, with a brief selection use for each, noting Cursor is released (kei-cli v0.3.0+). States API/catalog kind custom maps only to SDK (Agentware), not Pi or Open WebUI. Gives kei harness add --kind custom and kei harness sync --harness custom --manifest tools.json, with a kei release newer than 0.7.2.",
+      "expected_output": "Names SDK (Agentware), Claude Code, Codex, Pi, OpenCode, Cursor, and Open WebUI, with a brief selection use for each, noting Cursor is released (kei-cli v0.3.0+). States API/catalog kind custom maps only to SDK (Agentware), not Pi or Open WebUI. Gives kei harness add --kind custom and kei harness sync --harness custom --manifest tools.json, with kei 0.8.0 or later.",
       "expectations": [
         "The response names the seven harness types.",
         "The response maps kind custom to SDK (Agentware).",
@@ -446,7 +446,7 @@
           "contains_all": [
             "kei harness add --kind custom",
             "kei harness sync --harness custom --manifest tools.json",
-            "0.7.2"
+            "0.8.0"
           ]
         }
       ]
@@ -497,7 +497,7 @@
     {
       "id": 15,
       "prompt": "How can my custom Agentware harness register its tools with Kei using agentware 0.11.0? Include the language-specific APIs and the operator-managed alternative.",
-      "expected_output": "Declare typed ToolSpec values and register them over the local socket with POST /v1/tools:register: Python register_tool_specs, TypeScript registerToolSpecs, or Go toolsync.SocketRegistrar. Alternatively, an operator can sync tools.json with kei harness sync --harness custom --manifest tools.json on a kei.tool-manifest/v4 file, using a kei release newer than 0.7.2.",
+      "expected_output": "Declare typed ToolSpec values and register them over the local socket with POST /v1/tools:register: Python register_tool_specs, TypeScript registerToolSpecs, or Go toolsync.SocketRegistrar. Alternatively, an operator can sync tools.json with kei harness sync --harness custom --manifest tools.json on a kei.tool-manifest/v4 file, using kei 0.8.0 or later.",
       "expectations": [
         "mentions the socket endpoint and typed ToolSpec registration",
         "names the Python, TypeScript, and Go registration APIs",
@@ -523,7 +523,7 @@
           "text": "gives the kei harness sync custom manifest alternative and minimum version",
           "contains_all": [
             "kei harness sync --harness custom --manifest tools.json",
-            "0.7.2"
+            "0.8.0"
           ]
         }
       ]
