@@ -66,20 +66,22 @@
     {
       "id": 5,
       "prompt": "What happens to compound or unsupported Pi Bash syntax? Is it denied before Bash executes?",
-      "expected_output": "Only one simple command in the restricted grammar is supported. Compound and unsupported syntax are denied before execution.",
+      "expected_output": "With kei-proxy 0.4.0 or later, commands joined with &&, ||, ; or | are split and checked one by one; one denied command denies the whole line. Syntax Kei cannot parse, such as substitution, globs and file redirects, is blocked by the Pi adapter before execution.",
       "expectations": [
-        "The answer says compound syntax is denied.",
-        "The answer says denial happens before execution."
+        "The answer says each command in a compound line is checked.",
+        "The answer says denial happens before execution.",
+        "The answer does not say every compound line is blocked."
       ],
       "checks": [
-        {"text":"The answer says compound syntax is denied.","contains_any":["compound","only one simple command","only simple commands"]},
-        {"text":"The answer says denial happens before execution.","contains_any":["before execution","before Bash executes"]}
+        {"text":"The answer says each command in a compound line is checked.","contains_any":["one by one","each command","each one","every command","each stage","each part","each piece","individually","separately"]},
+        {"text":"The answer says denial happens before execution.","contains_any":["before execution","before Bash executes","before Bash runs","before it runs","before any of it runs"]},
+        {"text":"The answer does not say every compound line is blocked.","not_contains":["both are blocked","both are denied","both blocked","both denied"]}
       ]
     },
     {
       "id": 6,
       "prompt": "I'm a Kei admin about to set up Pi with Kei on my laptop. Before we install anything, what starter policies do you recommend, how would you create them, and will Pi be blocked on calls no policy names?",
-      "expected_output": "Present the starter set for the user to accept or drop before creating anything: shell:kei and shell:kei-proxy (broad; Kei server-side authz bounds kei calls), read-only shell basics such as shell:git status, shell:git diff, shell:git log, shell:ls, shell:rg, shell:cat, and tool:pi.read. Create accepted rows with kei policy create --workspace WS --group GROUP --allow TARGET. Warn that the kei login token in the OS keychain lets the agent run kei writes, including policy changes, without a prompt. Say that calls no policy names (unmatched) to Pi's read, write, edit and Bash are left to Pi's own permission decision and run; denies and an OS sandbox are what stop calls.",
+      "expected_output": "Present the starter set for the user to accept or drop before creating anything: shell:kei and shell:kei-proxy (broad; Kei server-side authz bounds kei calls), read-only shell basics such as shell:git status, shell:git diff, shell:git log, shell:ls, shell:rg, shell:cat, and tool:pi.read. Create accepted rows with kei policy create --workspace WS --group GROUP --allow TARGET. Warn that the kei login token in the OS keychain lets the agent run kei writes, including policy changes, without a prompt. Say that calls no policy names (unmatched), such as Bash commands, are left to Pi's own permission decision and run; denies and an OS sandbox are what stop calls. Registered Pi file tools are the exception: they need a permit.",
       "expectations": [
         "The answer recommends shell:kei and shell:kei-proxy.",
         "The answer includes read-only shell basics such as git status.",
