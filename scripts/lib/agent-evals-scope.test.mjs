@@ -57,7 +57,7 @@ const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
 // Runs the scope step for a pull request that changes `changed` (or a
 // nightly sweep) and returns its outputs and parsed matrix.
 async function runScope({ files, changed = [], event = 'pull_request', repeats = '1', scale = '1',
-  skipLong = 'false' }) {
+  skipLong = 'false', serial = [] }) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-evals-scope-'));
   const out = { outputs: {}, failed: null };
   const saved = { ...process.env };
@@ -80,6 +80,7 @@ async function runScope({ files, changed = [], event = 'pull_request', repeats =
       REPO_DIR: repo, BASE_SHA: pr ? base : '', HEAD_SHA: pr ? head : '', EVENT_NAME: event,
       TUNING: 'false', SKIP_LONG: skipLong, EVAL_PROFILES: JSON.stringify(PROFILES),
       EVAL_REPEATS: repeats, EVAL_SHARD_RUNS: '30', EVAL_SHARD_SCALE: scale,
+      EVAL_SERIAL_PROFILES: JSON.stringify(serial),
     });
     const core = {
       setOutput: (k, v) => { out.outputs[k] = v; },
@@ -93,6 +94,7 @@ async function runScope({ files, changed = [], event = 'pull_request', repeats =
     fs.rmSync(repo, { recursive: true, force: true });
   }
   out.jobs = (profile) => JSON.parse(out.outputs.matrix).include.filter((j) => j.profile === profile);
+  out.serialJobs = (profile) => JSON.parse(out.outputs.serial_matrix).include.filter((j) => j.profile === profile);
   return out;
 }
 
@@ -180,4 +182,31 @@ test('scope: suites that fit keep the existing packing with no case spec', async
   assert.deepEqual(r.jobs('glm-5.3-flash').map((j) => [j.suites, j.cases]), [
     ['skills/a', undefined], ['skills/b skills/c', undefined],
   ]);
+});
+
+test('scope: a serial profile\'s shards go to serial_matrix, the rest to matrix', async () => {
+  // A serial profile (EVAL_SERIAL_PROFILES) runs one shard at a time, for a
+  // model host with a low request rate: its shards are their own matrix,
+  // which the eval-serial job runs with max-parallel 1.
+  const files = {
+    'evals/model-profiles.yaml': profilesYaml(8, 8),
+    'skills/big/SKILL.md': 'b', 'skills/big/evals/evals.json': skill(ids(range(13))),
+    'skills/small/SKILL.md': 's', 'skills/small/evals/evals.json': skill(ids(range(2))),
+  };
+  const r = await runScope({ files, changed: ['skills/big/SKILL.md', 'skills/small/SKILL.md'],
+    serial: ['glm-5.3-flash'] });
+  assert.equal(r.failed, null);
+  assert.deepEqual(r.jobs('glm-5.3-flash'), []);
+  assert.equal(r.serialJobs('glm-5.3-flash').length, 3);
+  assert.equal(r.jobs('qwen3.8-27b').length, 3);
+  assert.deepEqual(r.serialJobs('qwen3.8-27b'), []);
+  // The report counts every profile's shards, serial or not.
+  assert.deepEqual(JSON.parse(r.outputs.shards), { 'glm-5.3-flash': 3, 'qwen3.8-27b': 3 });
+});
+
+test('scope: with no serial profile, serial_matrix is empty', async () => {
+  const files = { 'evals/model-profiles.yaml': profilesYaml(8, 8),
+    'skills/small/SKILL.md': 's', 'skills/small/evals/evals.json': skill(ids(range(2))) };
+  const r = await runScope({ files, changed: ['skills/small/SKILL.md'] });
+  assert.deepEqual(JSON.parse(r.outputs.serial_matrix), { include: [] });
 });
