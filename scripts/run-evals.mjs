@@ -21,7 +21,9 @@
  * every model request.
  * Profiles with `base_url_env` are preflighted with GET <base>/models before
  * evals run; the served id (the model id without its leading `eval/` provider)
- * must be advertised. Use --no-preflight for scripted or fake harnesses that
+ * must be advertised. An endpoint without a models listing (GET /models
+ * answers 405, as Workers AI's does) gets a one-token chat completion of the
+ * model instead. Use --no-preflight for scripted or fake harnesses that
  * do not have a live model endpoint.
  *
  * A `backend: kei` profile names a Kei model profile (kei_model_profile: id or

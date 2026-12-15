@@ -112,3 +112,44 @@ test('preflight can name the endpoint by a label instead of its URL', async () =
   await assert.rejects(preflightModel({ model: 'eval/missing', baseUrl, label: "Kei model profile 'x'" }),
     (err) => err.message.includes("GET Kei model profile 'x' /models") && !err.message.includes(baseUrl));
 });
+
+// An endpoint without a models listing (Workers AI's OpenAI-compatible API
+// answers GET /models with 405): the preflight asks for one token of the
+// model instead, which proves the endpoint, the key and the model id.
+function stubFetch(responses) {
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, method: init.method || 'GET', headers: init.headers || {}, body: init.body ? JSON.parse(init.body) : null });
+    const { status, body = {} } = responses[calls.length - 1];
+    return { ok: status >= 200 && status < 300, status, json: async () => body };
+  };
+  return { calls, fetchImpl };
+}
+
+test('preflight falls back to a one-token completion when the endpoint has no models listing', async () => {
+  const { calls, fetchImpl } = stubFetch([{ status: 405 }, { status: 200, body: { choices: [] } }]);
+  await preflightModel({ baseUrl: 'https://ai.example/v1/', model: 'eval/@cf/qwen/qwen3.8-27b', apiKey: 'k', fetchImpl });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, 'https://ai.example/v1/chat/completions');
+  assert.equal(calls[1].method, 'POST');
+  assert.equal(calls[1].headers.Authorization, 'Bearer k');
+  assert.equal(calls[1].body.model, '@cf/qwen/qwen3.8-27b');
+  assert.equal(calls[1].body.max_tokens, 1);
+});
+
+test('the completion fallback passes a rate-limited model and fails an unknown one', async () => {
+  const limited = stubFetch([{ status: 405 }, { status: 429 }]);
+  await preflightModel({ baseUrl: 'https://ai.example/v1', model: 'eval/@cf/zai-org/glm-5.3', fetchImpl: limited.fetchImpl });
+  const unknown = stubFetch([{ status: 405 }, { status: 400 }]);
+  await assert.rejects(preflightModel({ baseUrl: 'https://ai.example/v1', model: 'eval/@cf/nope', label: "Kei model profile 'x'",
+    fetchImpl: unknown.fetchImpl }), (error) => {
+    assert.equal(error.message, `model preflight failed: POST Kei model profile 'x' /chat/completions; wanted "eval/@cf/nope"; HTTP 400 (GET /models answered 405)`);
+    return true;
+  });
+});
+
+test('a models listing that fails for another reason does not fall back', async () => {
+  const { calls, fetchImpl } = stubFetch([{ status: 500 }]);
+  await assert.rejects(preflightModel({ baseUrl: 'https://ai.example/v1', model: 'm', fetchImpl }), /GET .*HTTP 500/);
+  assert.equal(calls.length, 1);
+});
