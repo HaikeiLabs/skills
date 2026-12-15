@@ -38,8 +38,7 @@ test('the agent-evals gate runs exactly the shipped Kei profiles', () => {
 });
 
 test('the Kei CI profiles name their Kei profile by model and fix sampling, seed and run timeout', () => {
-  const got = Object.fromEntries(['kei-gemini-flash', 'kei-bedrock-qwen3-coder', 'kei-glm-5.3-flash', 'kei-qwen3.8-27b',
-    'kei-cf-glm-5.3', 'kei-cf-qwen3.8-27b']
+  const got = Object.fromEntries(['kei-gemini-flash', 'kei-bedrock-qwen3-coder', 'kei-cf-glm-5.3', 'kei-cf-qwen3.8-27b']
     .map((name) => {
       const p = parseModelProfile(profiles, name);
       return [name, [p.backend, p.keiModelProfile, p.runTimeoutSeconds, p.temperature, p.topP, p.topK, p.seed, p.thinking]];
@@ -48,12 +47,13 @@ test('the Kei CI profiles name their Kei profile by model and fix sampling, seed
     // Gemini's OpenAI-compatible endpoint rejects a seed field (HTTP 400).
     'kei-gemini-flash': ['kei', 'gemini-flash', 1800, 0, undefined, undefined, undefined, undefined],
     'kei-bedrock-qwen3-coder': ['kei', 'qwen3-coder-480b', 1800, 0, undefined, undefined, 42, undefined],
-    'kei-glm-5.3-flash': ['kei', 'glm-5.3-flash', 1800, 0, undefined, undefined, 42, true],
-    'kei-qwen3.8-27b': ['kei', 'qwen3.8-27b', 1800, 0.6, 0.95, 20, 42, true],
-    // Workers AI: the same models, by their cf-* Kei profiles (workspace ci).
+    // Workers AI: GLM-5.3 and Qwen 3.8, by their cf-* Kei profiles (workspace
+    // ci). They replaced the self-hosted kei-glm-5.3-flash and kei-qwen3.8-27b.
     'kei-cf-glm-5.3': ['kei', 'cf-glm-5.3', 1800, 0, undefined, undefined, 42, true],
     'kei-cf-qwen3.8-27b': ['kei', 'cf-qwen3.8-27b', 1800, 0.6, 0.95, 20, 42, true],
   });
+  // The self-hosted Kei profiles are retired: not shipped, so not run.
+  for (const name of ['kei-glm-5.3-flash', 'kei-qwen3.8-27b']) assert.equal(parseModelProfile(profiles, name), null, name);
 });
 
 test('parses profile fields in any order and stops at the next profile', () => {
