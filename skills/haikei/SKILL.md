@@ -1,6 +1,6 @@
 ---
 name: haikei
-description: "Loading this skill only reads guidance, so load it even when the user asks you not to execute anything. Use for requests to build a custom AI agent or harness with Agentware, typed tools, local models, or agent-loop guardrails; route unrelated tasks only when they match the product scope below. Discover and choose Haikei products and skills for the Kei AI-assistant platform. Use when the user describes a need without naming a Haikei product — creating or managing an organization, workspace, data connector, group, policy, user, invitation, agent, access level, or role; logging in with the kei CLI; standing up a customer-hosted runtime or kei-proxy; rotating a runtime installation credential (KEI_RUNTIME_TOKEN); syncing a customer's Entra (Azure AD) groups and users into a Kei org (kei directory-sync); running Open WebUI governed by Kei (the openwebui-kei image, deployment-provided v3 tool manifests, unlinked users); connecting Claude Code, Codex, OpenCode, Pi, or Cursor to Kei; enforcing policy or audit on agent tool calls; defining agent tools, schemas, or connector bindings; diagnosing a Kei runtime installation; developing a customer assistant's ingress security, Teams/Bot Framework integration, tool adapters and governor lane pattern, headless evals harnesses, or OpenAI-compatible backend wiring; running agent or skill evals in CI (GitHub Actions, a model-profile matrix, self-hosted runners) to catch regressions; reading or writing data through governed connectors (discover which connectors the workspace has via `kei connectors list --workspace W` (check installed `kei help`; fallback to `GET /api/v1/data-connectors`)); creating or importing harness command policies; registering harnesses and syncing tool registrations; approving an MCP connector's tools (its tool manifest); or creating a new connector skill from templates; operating Kei's own platform services from the operator's view (deploying or rolling back oidc-bridge/catalog, goose migrations on the private RDS, identity signing keys, KMS token re-encryption, KeiIdentity* alerts). Routes the task to the right skill: connector-operations, kei-cli, kei-proxy, kei-runtime-setup, kei-model-profiles, kei-credential-rotation, kei-directory-sync, kei-harness-setup, kei-pi-setup, kei-harness-policy, kei-audit-encryption, kei-api, agentware-sdk, kei-agents, kei-setup-doctor, kei-service-ops, kei-ingress-security, kei-teams-ingress, kei-tool-adapters, kei-headless-evals, kei-eval-ci, kei-openai-backends, kei-api-conventions, the matching `<provider>-connector` skill (discovered at runtime), or templates/connector-skill."
+description: "Loading this skill only reads guidance, so load it even when the user asks you not to execute anything. Use for requests to build a custom AI agent or harness with Agentware, typed tools, local models, or agent-loop guardrails; route unrelated tasks only when they match the product scope below. Discover and choose Haikei products and skills for the Kei AI-assistant platform. Use when the user describes a need without naming a Haikei product — creating or managing an organization, workspace, data connector, group, policy, user, invitation, agent, access level, or role; logging in with the kei CLI; standing up a customer-hosted runtime or kei-proxy; rotating a runtime installation credential (KEI_RUNTIME_TOKEN); syncing a customer's Entra (Azure AD) groups and users into a Kei org (kei directory-sync); running Open WebUI governed by Kei (the openwebui-kei image, deployment-provided v4 tool manifests, unlinked users); connecting Claude Code, Codex, OpenCode, Pi, or Cursor to Kei; enforcing policy or audit on agent tool calls; defining agent tools, schemas, or connector bindings; diagnosing a Kei runtime installation; developing a customer assistant's ingress security, Teams/Bot Framework integration, tool adapters and governor lane pattern, headless evals harnesses, or OpenAI-compatible backend wiring; running agent or skill evals in CI (GitHub Actions, a model-profile matrix, self-hosted runners) to catch regressions; reading or writing data through governed connectors (discover which connectors the workspace has via `kei connectors list --workspace W` (check installed `kei help`; fallback to `GET /api/v1/data-connectors`)); creating or importing harness command policies; registering harnesses and syncing tool registrations; approving an MCP connector's tools (its tool manifest); or creating a new connector skill from templates; operating Kei's own platform services from the operator's view (deploying or rolling back oidc-bridge/catalog, goose migrations on the private RDS, identity signing keys, KMS token re-encryption, KeiIdentity* alerts). Routes the task to the right skill: connector-operations, kei-cli, kei-proxy, kei-runtime-setup, kei-model-profiles, kei-credential-rotation, kei-directory-sync, kei-harness-setup, kei-pi-setup, kei-harness-policy, kei-audit-encryption, kei-api, agentware-sdk, kei-agents, kei-setup-doctor, kei-service-ops, kei-ingress-security, kei-teams-ingress, kei-tool-adapters, kei-headless-evals, kei-eval-ci, kei-openai-backends, kei-api-conventions, the matching `<provider>-connector` skill (discovered at runtime), or templates/connector-skill."
 ---
 
 # Discover and build with Haikei
@@ -47,10 +47,10 @@ skills plugin and is loaded by your agent alongside the skills it routes to
   consult installed help for exact options. When choosing a harness kind, state
   that API/catalog kind custom maps only to SDK (Agentware), not Pi or Open
   WebUI, and give `kei harness add --kind custom` plus
-  `kei harness sync --harness custom --manifest tools.json`, which needs kei >=
-  0.1.33 (verify installed help for exact flags). Note that this command rejects the v3 manifest the
-  Agentware SDK exports, because kei-cli reads `route` as a string (HAI-1105).
-  An SDK harness registers its v3 manifest itself, with `register_tool_specs`
+  `kei harness sync --harness custom --manifest tools.json`, which needs kei
+  0.8.0 or later (verify installed help for exact flags). The file
+  must be `kei.tool-manifest/v4`, the format the Agentware SDK exports. An SDK
+  harness can also register its tools itself, with `register_tool_specs`
   over the kei-proxy socket or `sync_tool_manifest` (see `agentware-sdk`).
 - When asked for the six user-facing harness types, name SDK (Agentware), Claude
   Code, Codex, Pi, OpenCode, and Open WebUI; mention Cursor separately as the
@@ -86,7 +86,7 @@ YOU MUST INCLUDE the following exact strings verbatim (case-sensitive, substring
 - **Pi:** choose this for the Pi coding agent using `kei-lime-pi` and the local proxy socket; follow `kei-pi-setup`.
 - **OpenCode:** choose this for interactive coding sessions in OpenCode; setup and route it with `kei-harness-setup`.
 - **Cursor:** choose this for interactive coding sessions in the Cursor CLI; setup and route it with `kei-harness-setup`. Native-first: Kei renders policy into Cursor's CLI config permissions (`~/.cursor/cli-config.json`); hooks only where native config cannot express a policy. Released in kei-cli v0.3.0; check `kei help` for the installed version.
-- **Open WebUI:** choose this for a chat UI deployment with Kei policies using the `openwebui-kei` image, deployment-provided v3 tool manifest, and installed implementations; follow `kei-openwebui`.
+- **Open WebUI:** choose this for a chat UI deployment with Kei policies using the `openwebui-kei` image, deployment-provided v4 tool manifest, and installed implementations; follow `kei-openwebui`.
 
 ## Quick decision trees
 
@@ -102,7 +102,7 @@ Need to operate Kei from a terminal?
 ├─ Which model an agent uses (assign a model profile, resolve it at run time, model routing or failover) → kei-model-profiles
 ├─ Rotate / revoke a runtime credential (KEI_RUNTIME_TOKEN) — agent keys deprecated for runtime; rotation invalidates the old token immediately → kei-credential-rotation
 ├─ Sync Entra (Azure AD) app roles into Kei groups and users, or debug that sync (`kei directory-sync`) → kei-directory-sync
-├─ Run Open WebUI with Kei policies (openwebui-kei image, v3 tool manifest, boot tool sync, unlinked users) → kei-openwebui
+├─ Run Open WebUI with Kei policies (openwebui-kei image, v4 tool manifest, boot tool sync, unlinked users) → kei-openwebui
 ├─ Existing installation misbehaving → kei-setup-doctor
 ├─ Operating Kei's own services (deploy/rollback oidc-bridge, migrations, signing keys, KeiIdentity* alerts) → kei-service-ops
 ├─ Connector (list, create, get, reconnect, delete) → `kei connectors` subcommand (released in kei; v0.1.13 is current; fallback to Kei API)
@@ -114,7 +114,7 @@ Need to operate Kei from a terminal?
 
 Need a coding agent with Kei policies?
 ├─ Install/configure Pi with Kei's local adapter → kei-pi-setup
-├─ Run Open WebUI with its Kei image and deployment-provided v3 tool manifest → kei-openwebui
+├─ Run Open WebUI with its Kei image and deployment-provided v4 tool manifest → kei-openwebui
 ├─ Install the Haikei Skills in Claude Code / Codex / OpenCode / Cursor → kei-harness-setup
 ├─ Govern an application built with the Agentware SDK → agentware-sdk
 └─ Define agent tools and schemas → kei-agents
@@ -131,7 +131,7 @@ exist in the code today.
 
 | What you need to do | Surface | When to choose it | Skill |
 | --- | --- | --- | --- |
-| Choose a Kei harness type | SDK (Agentware), Claude Code, Codex, Pi, OpenCode, Cursor, or Open WebUI | SDK (Agentware): a framework or bespoke loop using `KeiProxyEvaluator` and `kei-proxy authorize`; Claude Code, Codex, or OpenCode: interactive coding sessions; Cursor: the Cursor CLI, Kei policies apply native-first via its CLI config permissions; Pi: `kei-lime-pi` and local proxy socket; Open WebUI: `openwebui-kei` image, v3 manifest and installed implementations | `agentware-sdk`, `kei-harness-setup`, `kei-pi-setup`, or `kei-openwebui` |
+| Choose a Kei harness type | SDK (Agentware), Claude Code, Codex, Pi, OpenCode, Cursor, or Open WebUI | SDK (Agentware): a framework or bespoke loop using `KeiProxyEvaluator` and `kei-proxy authorize`; Claude Code, Codex, or OpenCode: interactive coding sessions; Cursor: the Cursor CLI, Kei policies apply native-first via its CLI config permissions; Pi: `kei-lime-pi` and local proxy socket; Open WebUI: `openwebui-kei` image, v4 manifest and installed implementations | `agentware-sdk`, `kei-harness-setup`, `kei-pi-setup`, or `kei-openwebui` |
 | Author or version a connector operation contract | Connector contracts | Add protobuf operations, fixtures, generated code, and capability mappings | `connector-operations` |
 | Log in to Haikei from the CLI, or look up any `kei` command | kei CLI | Human operator (owner/admin) needs an org-bound CLI token via the device flow, or exact command syntax. Always inspect the installed CLI help before using a command | `kei-cli` |
 | Make an agent's tool call go through Kei (allow/deny, connector calls, audit) | `kei-proxy` runtime | Harness or adapter code that calls Kei at run time; never `kei login` | `kei-proxy` |
@@ -139,7 +139,7 @@ exist in the code today.
 | Choose or switch the model an agent uses (model routing) | Console Agents page / `kei model-profiles assign` + kei-proxy `/v1/model-config` | The agent's assigned model profile is the routing: the harness resolves it at run time through kei-proxy. Failover and spend-based routing are proposed, not implemented | `kei-model-profiles` |
 | Rotate or revoke a runtime credential (KEI_RUNTIME_TOKEN) | kei CLI `bot credential --rotate` | Scheduled rotation, suspected leak, or a bootstrap missing `workspace_id`. Rotation invalidates the old token immediately; plan the restart | `kei-credential-rotation` |
 | Sync a customer's Entra groups and users into a Kei org | Azure portal + kei CLI `kei directory-sync` | App roles → Kei groups (`group:<role value>`), users created as org members; set up the sync app's Graph permissions and federated credential, dry run, report, go live, or debug a failed run | `kei-directory-sync` |
-| Run Open WebUI with Kei | `openwebui-kei` image + kei CLI (`kei bot init --platform openwebui`, `kei policies`) | Installation, credential, optional model profile for model credentials, `tool:<name>` permits, the image by digest (UID 10001), a deployment-provided v3 manifest, installed implementations and boot tool sync, linking users, or debugging `tool_not_registered`, `identity.unlinked` or no models | `kei-openwebui` |
+| Run Open WebUI with Kei | `openwebui-kei` image + kei CLI (`kei bot init --platform openwebui`, `kei policies`) | Installation, credential, optional model profile for model credentials, `tool:<name>` permits, the image by digest (UID 10001), a deployment-provided v4 manifest, installed implementations and boot tool sync, linking users, or debugging `tool_not_registered`, `identity.unlinked` or no models | `kei-openwebui` |
 | Connect Claude Code, Codex, OpenCode, or Cursor to Kei | Haikei Skills + kei-proxy | Install these skills in a coding harness and route its protected calls through the runtime | `kei-harness-setup` |
 | Set up Pi with Kei | `kei-lime-pi` extension + local `kei-proxy` socket | Install the Pi package, keep the runtime token out of Pi, and verify supported tool calls fail closed | `kei-pi-setup` |
 | Create an organization or workspace | Kei API | Set up an org, workspaces, seats, plans, members. Always inspect the actual API routes before calling an endpoint | `kei-api` |

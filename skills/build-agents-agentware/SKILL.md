@@ -148,10 +148,11 @@ client.with_policy(KeiProxyEvaluator(select_authorization_client("discord")))
 Instead of the control-plane sync helper above, choose direct local socket
 registration: define the protected declarations as `ToolSpec` values and call
 `await register_tool_specs(socket_client, specs)`;
-that sends manifest v3 to `POST /v1/tools:register`. In TypeScript use
-`registerToolSpecs`, and in Go use `toolsync.SocketRegistrar.Send`. Don't load
-this v3 manifest with `kei harness sync --harness custom --manifest tools.json`:
-kei-cli reads `route` as a string, so it rejects the v3 export (HAI-1105).
+that sends a `kei.tool-manifest/v4` manifest to `POST /v1/tools:register`. In
+TypeScript use `registerToolSpecs`, and in Go use
+`toolsync.SocketRegistrar.Send`. An operator can load an exported v4 file
+instead with `kei harness sync --harness custom --manifest tools.json`, which
+needs kei 0.8.0 or later.
 
 The primary path is the **`kei-proxy serve` daemon plus the socket client**.
 Run the daemon beside the harness and set `KEI_RUNTIME_SOCKET_PATH`; the
@@ -240,9 +241,9 @@ scope (see `test-agents`).
 ## 4. Register protected tools with Kei
 
 Before Kei can decide a tool by name, an admin loads its scope into the
-catalog. In agentware 0.11.0 or later a tool declares a `KeiScope` (service, action,
-resource patterns), and `ToolRegistry.export_kei_tool_manifest()` emits
-deterministic JSON for the admin to load. The runtime never registers tools
+catalog. Register each tool with its route metadata, `registry.register(tool,
+registration)`, and `ToolRegistry.export_kei_tool_manifest()` emits
+deterministic JSON for the admin to load (Agentware 0.21.0 or later). The runtime never registers tools
 itself. Details: `agentware-sdk`, "Making protected tool calls".
 
 ## 5. Take the model from the agent's model profile

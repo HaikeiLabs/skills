@@ -66,7 +66,7 @@ matching Agentware SDK README for release-specific behavior. For example,
 | Kei docs | `https://docs.haikeilabs.com/kei/runtime/tenant-runtime` | Runtime env, bootstrap output, container build |
 | Kei docs | `https://docs.haikeilabs.com/kei/audit/logs` | `collector` |
 | Published release | `https://kei-cli-releases.s3.us-east-1.amazonaws.com/kei-cli/latest.txt` | Current released version and installer |
-| SDK and socket contract | `docs/kei-runtime-socket-parity.md` and `docs/tool-manifest-v3.md` in the public Agentware repository | Per-language socket client, sessions, authorization, registration, selectors and tool sync |
+| SDK and socket contract | `docs/kei-runtime-socket-parity.md` and `docs/tool-manifest-versions.md` in the public Agentware repository | Per-language socket client, sessions, authorization, registration, selectors and tool sync |
 
 Append `.md` to any docs page URL for the raw page.
 
@@ -171,19 +171,19 @@ the socket is mode `0600`) and use the agentware SDK's socket client. The full
 per-language API is in the `agentware-sdk` skill and in
 `docs/kei-runtime-socket-parity.md` in the agentware repo.
 
-Sync the tool manifest (`sync_tool_manifest` / `kei harness sync`) before
+Sync the `kei.tool-manifest/v4` tool manifest before
 `kei-proxy serve` starts accepting requests.
 
-1. **Register the tools before serving.** Build manifest v3 entries from
+1. **Register the tools before serving.** Build manifest v4 entries from
    `ToolSpec` and send them through the owner-only socket with
    `register_tool_specs` (Python), `registerToolSpecs` (TypeScript), or
    `toolsync.SocketRegistrar.Send` (Go); this calls `POST /v1/tools:register`.
-   Don't load an Agentware v3 export with
-   `kei harness sync --harness custom --manifest tools.json`: kei-cli reads
-   `route` as a string, so it rejects the v3 manifest (HAI-1105).
    The SDK control-plane sync helper is the other option: it `PUT`s to
    `$KEI_RUNTIME_CONTROL_PLANE_URL/api/v1/runtime/tools` with the runtime token
-   and refuses an empty manifest. If registration or sync fails, do not serve.
+   and refuses an empty manifest. An operator can instead load an exported
+   `kei.tool-manifest/v4` file with
+   `kei harness sync --harness custom --manifest tools.json`, which needs kei
+   0.8.0 or later. If registration or sync fails, do not serve.
 2. **Select the client.** `select_authorization_client` /
    `selectAuthorizationClient` / `runtimesocket.SelectAuthorizationClient`
    returns the socket client when a socket path is configured explicitly (the
@@ -556,7 +556,7 @@ writing config or code:
 The socket contract is documented in
 The public Agentware repository documents the socket client, sessions, selector,
 tool registration and sync in `docs/kei-runtime-socket-parity.md` and
-`docs/tool-manifest-v3.md`.
+`docs/tool-manifest-versions.md`.
 
 Choose the mode once, at startup, through the selector: **a configured socket
 that is down is a refusal (`proxy_unavailable`), never a silent fall back** to
@@ -633,8 +633,7 @@ route documented in `docs/unix-socket.md`.
 - Whenever an answer covers how a harness gets a decision, present
   **`kei-proxy serve` plus the agentware socket client** as the primary path
   (register `ToolSpec` declarations through `POST /v1/tools:register` before
-  serving, or with the SDK sync helper; never `kei harness sync --manifest`
-  for an Agentware v3 export, which it rejects; then select the socket client with
+  serving, or with the SDK sync helper; then select the socket client with
   `KEI_RUNTIME_SOCKET_PATH`), the `kei-proxy authorize` CLI as the
   **fallback** for one-shot environments with no daemon, and say a configured
   socket that is down is a refusal, **never a fall back**.

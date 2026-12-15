@@ -54,7 +54,7 @@ user, `runAsUser`, `runAsGroup`, `fsGroup` and mounted volumes' owner to
 6. Open WebUI starts.
 7. With the credential store configured (below), a background
    `kei-proxy credential sync` loop, from HaikeiLabs/kei-openwebui#59
-   (merged 2026-11-30; not in v0.4.2 or earlier). Each round drains pending
+   (image v0.5.0 or later; not in v0.4.2 or earlier). Each round drains pending
    deliveries, then sleeps `KEI_CREDENTIAL_SYNC_INTERVAL`. A failed sync is
    logged and retried; it never stops the container. Older images need sync
    run externally (see `kei-runtime-setup`).
@@ -70,7 +70,7 @@ admin signs up. Until then there is no model provider.
 | `KEI_RUNTIME_TOKEN` | yes | Runtime installation credential, from the secret manager. Never printed |
 | `KEI_RUNTIME_CONTROL_PLANE_URL` | yes | Kei control plane base URL, no `/api/v1` |
 | `WEBUI_SECRET_KEY` | yes | Shared by replicas. Missing: `WEBUI_SECRET_KEY is not set; refusing to start` |
-| `KEI_OPENWEBUI_TOOLS_FILE` | optional | Path inside the container to a deployment-provided `kei.tool-manifest/v3` file. When set, this is the only definition source |
+| `KEI_OPENWEBUI_TOOLS_FILE` | optional | Path inside the container to a deployment-provided `kei.tool-manifest/v4` file. When set, this is the only definition source |
 | `KEI_PROXY_EGRESS_PROXY` | no | Becomes `HTTPS_PROXY`/`HTTP_PROXY` for kei-proxy processes and `kei-proxy identity link` only; the boot tool sync applies it in its own client. Open WebUI never sees it |
 | `KEI_PROXY_NO_PROXY` | no | Becomes `NO_PROXY` alongside it |
 | `KEI_PROXY_AUDIT` | recommended | Audit spool path; put it on a volume (gap K8) |

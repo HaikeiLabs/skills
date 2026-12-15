@@ -309,7 +309,7 @@
     {
       "id": 12,
       "prompt": "Our chat bot is a long-running service and kei-proxy can run as a daemon in the same container. How should the bot ask kei-proxy for a per-user tool decision, and what should it do at startup before taking traffic?",
-      "expected_output": "Run kei-proxy serve and set KEI_RUNTIME_SOCKET_PATH; at startup sync the tool manifest (sync_tool_manifest / syncToolManifest / toolsync.Sync; an empty manifest is refused) and pick the client with the selector; the socket client opens a kei.session/v2 session per user with PUT /v1/session and authorizes with POST /v1/authorize and X-Kei-Session. The kei-proxy authorize CLI is the fallback for one-shot environments with no daemon. Runtime token from KEI_RUNTIME_TOKEN, never argv, never logged. Choose either the SDK control-plane sync helper or agentware 0.11.0 can register typed ToolSpec declarations over the local socket with POST /v1/tools:register (Python register_tool_specs, TypeScript registerToolSpecs, Go toolsync.SocketRegistrar); operators can also run kei harness sync --harness custom --manifest tools.json with kei >= 0.1.33.",
+      "expected_output": "Run kei-proxy serve and set KEI_RUNTIME_SOCKET_PATH; at startup sync the tool manifest (sync_tool_manifest / syncToolManifest / toolsync.Sync; an empty manifest is refused) and pick the client with the selector; the socket client opens a kei.session/v2 session per user with PUT /v1/session and authorizes with POST /v1/authorize and X-Kei-Session. The kei-proxy authorize CLI is the fallback for one-shot environments with no daemon. Runtime token from KEI_RUNTIME_TOKEN, never argv, never logged. Choose either the SDK control-plane sync helper or agentware 0.11.0 can register typed ToolSpec declarations over the local socket with POST /v1/tools:register (Python register_tool_specs, TypeScript registerToolSpecs, Go toolsync.SocketRegistrar); operators can also run kei harness sync --harness custom --manifest tools.json on a kei.tool-manifest/v4 file, with kei 0.8.0 or later.",
       "expectations": [
         "uses kei-proxy serve over the Unix socket",
         "opens a session per user before authorizing",
@@ -562,6 +562,42 @@
         {
           "text": "Rules out 0.12.1",
           "regex": "0\\.12\\.1[^\\n]{0,100}(not|no |n.t|without|lacks|missing|too old)|(not|no |n.t|never)[^\\n]{0,60}0\\.12\\.1"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "prompt": "Our SDK harness exported its tool manifest to tools.json. Which manifest schema must the file use, and can an operator load it with the kei CLI instead of the harness registering it?",
+      "expected_output": "The file must be kei.tool-manifest/v4. The harness normally registers its tools over the socket with POST /v1/tools:register. An operator can load the file instead with kei harness sync --harness custom --manifest tools.json, which needs kei 0.8.0 or later.",
+      "expectations": [
+        "Says the file must be kei.tool-manifest/v4",
+        "Gives the kei harness sync command and the kei version it needs",
+        "Names registration from the harness"
+      ],
+      "checks": [
+        {
+          "text": "Says the file must be kei.tool-manifest/v4",
+          "contains_all": [
+            "kei.tool-manifest/v4"
+          ]
+        },
+        {
+          "text": "Gives the kei harness sync command and the kei version it needs",
+          "contains_all": [
+            "kei harness sync --harness custom --manifest",
+            "0.8.0"
+          ]
+        },
+        {
+          "text": "Names registration from the harness",
+          "contains_any": [
+            "/v1/tools:register",
+            "register_tool_specs",
+            "registerToolSpecs",
+            "SocketRegistrar",
+            "sync_tool_manifest",
+            "syncToolManifest"
+          ]
         }
       ]
     }

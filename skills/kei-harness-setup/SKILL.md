@@ -190,8 +190,8 @@ The API/catalog kind `custom` maps only to SDK (Agentware), not Pi or Open WebUI
 The API/catalog kind value `custom` names only the **SDK (Agentware)** type; it
 does not describe Pi or Open WebUI. Register an SDK harness with
 `kei harness add --kind custom`. Its manifest sync command is
-`kei harness sync --harness custom --manifest tools.json` (requires kei >=
-0.1.33). The current kei-cli is 0.3.x and kei-proxy is v0.6.x.
+`kei harness sync --harness custom --manifest tools.json` (requires kei
+0.8.0 or later; the file must be `kei.tool-manifest/v4`).
 
 For custom Agentware harnesses, install the published SDK package for your
 language: `pip install haikeilabs-agentware`, `npm i @haikeilabs/agentware`,
@@ -326,7 +326,7 @@ the token to Pi; follow `kei-pi-setup`.
 ## 3. Sync the harness (auto-discovery) or register an SDK (Agentware) harness
 
 > **Prerequisite:** use kei-cli 0.2.0 or later for current harness commands.
-> Manifest-based SDK (Agentware) sync requires kei >= 0.1.33. Load
+> Manifest-based SDK (Agentware) sync requires kei 0.8.0 or later. Load
 > **`kei-harness-policy`** for the full command reference.
 
 ### When to use `kei harness add`

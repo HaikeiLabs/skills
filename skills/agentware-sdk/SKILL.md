@@ -104,7 +104,8 @@ explicit integration environments.
   the harness guide; `docs/harness-contract.md` the third-party harness contract;
   `docs/tenant-proxy-reference.md` the authoritative architecture;
   `docs/action-tool-boundary.md` the enforcement/execution boundary.
-- `docs/kei-runtime-socket-parity.md` and `docs/tool-manifest-v3.md` document
+- `docs/kei-runtime-socket-parity.md` and
+  `docs/tool-manifest-versions.md` document
   the runtime socket client and tool registration contracts.
 
 ## Install and dependencies
@@ -182,7 +183,7 @@ Verify each API in the port's **source and tests** before you rely on it.
 
 | Step | Use | Deeper |
 |---|---|---|
-| 1. Declare tools | `ToolSpec` (`name`, `parameters`, `service`, `source`, `operation_class`, `route`), exported as the `kei.tool-manifest/v3` manifest and registered before serving. Registering a tool is not a grant | [Making protected tool calls](#making-protected-tool-calls), `kei-agents` |
+| 1. Declare tools | `ToolSpec` (`name`, `parameters`, `service`, `source`, `operation_class`, `route`, and a `plan` for a connector tool), exported as the `kei.tool-manifest/v4` manifest and registered before serving. Registering a tool is not a grant | [Making protected tool calls](#making-protected-tool-calls), `kei-agents` |
 | 2. Wire the model | Python `OpenAIBackend(model, base_url, api_key)`, TypeScript `OpenAIBackend({ model, baseUrl, apiKey })`, Go `llm.NewServerBackend(llm.ServerConfig{...})`. Take `model` and `endpoint` from the agent's **Kei model profile** (`model_config()` on the socket client), not from code | `kei-model-profiles`, `build-agents-agentware` |
 | 3. Parse tool calls and reasoning | `Response.tool_calls` (`parse_tool_calls`: arguments as a JSON string or an object; anything unparseable becomes `{}`, so validate against the schema), `Response.reasoning` (`reasoning_content`), `ReasoningAdapter().strip()` / `.extract()`, `get_formatter(model)` per model family | `kei-openai-backends` |
 | 4. Policy | `KeiProxyEvaluator(select_authorization_client(source))` on `AuditedToolClient`. The admin writes `kei policy create --workspace WS --group G --allow tool:NAME` and checks it with `kei policy test tool:NAME --workspace WS --as group:G`. Deny wins, and an unmatched tool is denied | [KeiProxyEvaluator per language](#keiproxyevaluator-per-language), `kei-harness-policy` |
@@ -358,10 +359,11 @@ import still works as a deprecated shim.
    `ToolSpec` and register them through the daemon socket at
    `POST /v1/tools:register` (`register_tool_specs`, `registerToolSpecs`, or
    `toolsync.SocketRegistrar`). The SDK sync helper (`sync_tool_manifest`,
-   or `sync_manifest_path` for a v3 file) does the same with
+   or `sync_manifest_path` for a v4 file) does the same with
    `PUT /api/v1/runtime/tools` and the runtime token. It refuses an empty
-   manifest when tools are expected. `kei harness sync --manifest` is **not**
-   a path for this v3 manifest (see the next section). If registration or sync fails, the harness must not serve.
+   manifest when tools are expected. An operator can load a v4 file with
+   `kei harness sync --manifest` instead (see
+   [Export the tool manifest](#3-export-the-tool-manifest)). If registration or sync fails, the harness must not serve.
 2. **Pick the client once with the selector.** It returns the socket client
    when a socket path is **configured explicitly** (the argument, or
    `KEI_RUNTIME_SOCKET_PATH`), otherwise the `kei-proxy authorize` subprocess
@@ -697,7 +699,7 @@ The flow is:
 
 ```
 1. Declare  →  tool implements GovernedTool with a KeiScope
-2. Register →  add GovernedTool tools (and any plain tools) to a ToolRegistry
+2. Register →  add tools to a ToolRegistry, with route metadata for the manifest
 3. Export   →  registry.ExportKeiToolManifest() produces deterministic JSON
 4. Load     →  admin imports the JSON into the catalog (kei CLI or skill)
 5. Call     →  harness calls authorize by tool name only; catalog resolves resources
@@ -711,7 +713,8 @@ the registered scope.
 ### 1. Declare a protected tool
 
 Each language defines `KeiScope` and `GovernedTool` so existing tools compile
-unchanged — only tools that explicitly declare a scope appear in the manifest.
+unchanged. The scope alone doesn't put a tool in the manifest: pass its route
+metadata when you register it (step 3).
 
 #### Go
 
@@ -728,9 +731,10 @@ func (t *getIssueTool) Execute(ctx context.Context, args map[string]any) (*tools
 }
 func (t *getIssueTool) KeiScope() tools.KeiScope {
     return tools.KeiScope{
-        Service:   "github",
-        Action:    "read",
-        Resources: []string{"repo:haikeilabs/*", "issue:*"},
+        Service:              "github",
+        Source:               "github",
+        OperationClass:       "read",
+        RequiredCapabilities: []string{"issue.read"},
     }
 }
 ```
@@ -756,8 +760,9 @@ class GetIssueTool:
     def kei_scope(self) -> KeiScope:
         return KeiScope(
             service="github",
-            action="read",
-            resources=["repo:haikeilabs/*", "issue:*"],
+            source="github",
+            operation_class="read",
+            required_capabilities=["issue.read"],
         )
 ```
 
@@ -777,8 +782,10 @@ const getIssueTool: GovernedTool = {
   keiScope(): KeiScope {
     return {
       service: "github",
-      action: "read",
-      resources: ["repo:haikeilabs/*", "issue:*"],
+      source: "github",
+      operation_class: "read",
+      required_capabilities: ["issue.read"],
+      resource_types: [],
     };
   },
 };
@@ -887,12 +894,19 @@ if (decision.action === Action.ALLOW) {
 ### 3. Export the tool manifest
 
 Export protected tools to a JSON manifest that an admin loads into the Kei
-policy catalog. Only tools implementing `GovernedTool` appear in the output.
-The manifest is deterministic (sorted by tool name).
+policy catalog. Only tools registered with route metadata appear in the output:
+pass it as the second argument of `register`. A tool registered without it is
+left out. The manifest is deterministic (sorted by tool name).
 
 #### Python
 
 ```python
+registry.register(search_notes_tool, {
+    "service": "notes",
+    "source": "notes",
+    "operation_class": "read",
+    "route": {"harness_executor": {"executor": "my-harness", "registration": "notes.search"}},
+})
 manifest_json = registry.export_kei_tool_manifest()
 # Write to file for the admin
 with open("tool-manifest.json", "w") as f:
@@ -919,49 +933,95 @@ const manifestJSON = JSON.stringify(manifest, null, 2);
 
 #### Output shape
 
+The manifest is **`kei.tool-manifest/v4`**, the only format Kei accepts.
+Exporting v4 needs Agentware 0.21.0 or later, which needs kei-proxy 0.17.0 and
+kei 0.8.0 or later. This one has a tool the harness runs itself and a connector tool:
+
 ```json
 {
-  "schema": "kei.tool-manifest/v3",
+  "schema": "kei.tool-manifest/v4",
+  "sync_mode": "replace",
   "tools": [
+    {
+      "name": "notes.search",
+      "service": "notes",
+      "source": "notes",
+      "operation_class": "read",
+      "description": "Search the user's notes",
+      "route": {"harness_executor": {"executor": "my-harness", "registration": "notes.search"}}
+    },
     {
       "name": "github.get_issue",
       "service": "github",
       "source": "github",
       "operation_class": "read",
+      "description": "Fetch an issue from a GitHub repository",
       "route": {"connector_binding": {"agent_id": "<agent uuid>", "connector_id": "<connector uuid>"}},
       "required_capabilities": ["issue.read"],
-      "description": "Fetch an issue from a GitHub repository",
-      "enabled": true
+      "resource_types": [{"type": "issue", "parent_type": "repository"}],
+      "plan": {
+        "args_schema": {
+          "type": "object",
+          "properties": {"issue_number": {"type": "integer"}},
+          "required": ["issue_number"],
+          "additionalProperties": false
+        },
+        "context_schema": {
+          "type": "object",
+          "properties": {"repository": {"type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"}},
+          "required": ["repository"],
+          "additionalProperties": false
+        },
+        "operations": [
+          {
+            "id": "get-issue",
+            "capability": "issue.read",
+            "resource": {
+              "type": "issue",
+              "id": {"from": "args", "pointer": "/issue_number", "type": "integer"},
+              "parent": {"type": "repository", "id": {"from": "context", "field": "repository", "type": "string"}}
+            },
+            "provider_resource_template": "repos/{parent.id}/issues/{resource.id}",
+            "provider_input": {}
+          }
+        ]
+      }
     }
   ]
 }
 ```
 
-v3 is the only format the exporter writes (`export_kei_tool_manifest(version=3)`).
-A tool the harness runs itself uses
-`"route": {"harness_executor": {"executor": "...", "registration": "..."}}`
-and omits `required_capabilities`.
+- **`harness_executor`:** omit `required_capabilities`, `resource_types` and
+  `plan`.
+- **`connector_binding`:** `required_capabilities` and `plan` are required.
+  The operations' capabilities must match `required_capabilities` exactly,
+  both plan schemas must set `"additionalProperties": false`, and every
+  operation needs `provider_input`. Declare `resource_types` only when an
+  operation names a `resource`. Pass the plan as `plan` on the `ToolSpec` or
+  the registry registration.
+- **`sync_mode`:** `replace` (the default) replaces the installation's tools.
+  `merge` adds or updates only the listed tools. Python sets it with
+  `register_tool_specs(client, specs, sync_mode="merge")`.
+- An unknown field rejects the whole manifest, so leave out server-generated
+  fields (`id`, `workspace_id`, `org_id`, `version`, `created_at`,
+  `updated_at`).
+- `source` must match `^[a-z][a-z0-9_]{0,63}$`: `my_harness`, not `my-harness`.
 
-Server-generated fields (`id`, `workspace_id`, `org_id`, `version`,
-`created_at`, `updated_at`) are omitted. The exported manifest is **v3**
-(`"schema": "kei.tool-manifest/v3"`), the only format the Agentware exporter
-writes. kei-proxy rejects v1 and v2. When you explain loading it, say it is v3.
-
-**The harness registers it, and the operator doesn't load it.** `kei` has no
-`tools import` command. Register the v3 manifest from the harness before
-serving:
+**Load it from the harness.** `kei` has no `tools import` command. Register
+the manifest before serving:
 
 - over the socket: `register_tool_specs(client, specs)` → `POST /v1/tools:register`
 - or with the SDK sync: `sync_tool_manifest(manifest, ToolManifestSyncConfig.from_env())`,
   or `sync_manifest_path(path, config)` for a file → `PUT /api/v1/runtime/tools`
-  (sent as `application/vnd.kei.tool-manifest.v3+json`)
+  (sent as `application/vnd.kei.tool-manifest.v4+json`). The sync fails if
+  Kei doesn't acknowledge v4.
 
-**`kei harness sync --harness custom --manifest FILE` rejects this
-manifest.** kei 0.3.9 fails with `'tools' must be a JSON array: json: cannot
-unmarshal object into Go struct field .0.route of type string`. kei-cli reads
-`route` as a string and re-sends the tools as `kei.tool-manifest/v2`, while a
-v3 route is an object (kei-cli `internal/app/harness.go:461-463, 548, 594`).
-Don't give it as the way to load an Agentware export.
+**Or an operator loads the file** with
+`kei harness sync --harness custom --manifest tools.json`. This needs kei
+0.8.0 or later. It sends the v4 file unchanged and refuses any
+older schema; `--dry-run` lists the tools without sending them. When you
+explain loading a manifest, say it is `kei.tool-manifest/v4`, and give this
+command with its version requirement.
 
 After loading, the catalog is authoritative for resource patterns per tool
 name. The harness sends only the tool name (`--tool`) on authorize.
@@ -975,16 +1035,16 @@ name. The harness sends only the tool name (`--tool`) on authorize.
   Registration runs before the harness serves and refuses an empty manifest.
 - **Harnesses never pass an authorize resource.** The `authorize` call sends
   the tool name only; the catalog resolves resources from the declared scope.
-- **Local tools are excluded.** Tools that do not implement
-  `GovernedTool` / `kei_scope()` / `keiScope()` are silently omitted from the
-  manifest. They continue to work locally but are not registered in the catalog.
+- **Local tools are excluded.** Tools registered without route metadata are
+  silently omitted from the manifest, even if they declare a `KeiScope`. They continue to work locally but are not registered in the catalog.
 - **Deterministic output.** Entries are sorted by tool name so the manifest can
   be committed and diffed.
-- **Opt-in.** Existing tools compile unchanged. Only tools that explicitly
-  declare a `KeiScope` appear in the manifest.
+- **Opt-in.** Existing tools compile unchanged. Only tools registered with
+  route metadata appear in the manifest.
 
-See the shared fixture at `fixtures/kei/tool-manifest.v3.json` for a complete
-example with a harness-executed tool and a connector tool.
+See the shared fixtures in `fixtures/toolspec/manifest-v4/valid/`:
+`minimal.json` has a harness-executed tool and `connector-plan.json` a
+connector tool.
 
 ### Testing with the shared fixture table
 

@@ -1,6 +1,6 @@
 ---
 name: kei-openwebui
-description: Set up, verify and troubleshoot Open WebUI with Kei guardrails, using the published openwebui-kei image (Open WebUI + the in-container kei-proxy daemon + the Kei connector). Use when someone wants to run Open WebUI with Kei; create the openwebui runtime installation (`kei bot init --platform openwebui`) and deliver KEI_RUNTIME_TOKEN; grant `tool:<name>` permits for tools behind Kei guardrails; optionally configure a model profile to pass model credentials; pull or mirror the image by digest (ECR Public, `az acr import`); run it as UID/GID 10001; set KEI_OPENWEBUI_TOOLS_FILE, KEI_PROXY_EGRESS_PROXY or WEBUI_SECRET_KEY; provide a v3 tool manifest at deployment and use the boot tool sync; link Open WebUI users (claim link, or Entra users via kei directory-sync); or debug "tool is not registered in the policy bundle", a container that refuses to start because a tool manifest or implementation is invalid, `identity.unlinked`, audit rows shown "via installation", no models listed. Other kei commands are kei-cli; the Entra side is kei-directory-sync.
+description: Set up, verify and troubleshoot Open WebUI with Kei guardrails, using the published openwebui-kei image (Open WebUI + the in-container kei-proxy daemon + the Kei connector). Use when someone wants to run Open WebUI with Kei; create the openwebui runtime installation (`kei bot init --platform openwebui`) and deliver KEI_RUNTIME_TOKEN; grant `tool:<name>` permits for tools behind Kei guardrails; optionally configure a model profile to pass model credentials; pull or mirror the image by digest (ECR Public, `az acr import`); run it as UID/GID 10001; set KEI_OPENWEBUI_TOOLS_FILE, KEI_PROXY_EGRESS_PROXY or WEBUI_SECRET_KEY; provide a v4 tool manifest at deployment and use the boot tool sync; link Open WebUI users (claim link, or Entra users via kei directory-sync); or debug "tool is not registered in the policy bundle", a container that refuses to start because a tool manifest or implementation is invalid, `identity.unlinked`, audit rows shown "via installation", no models listed. Other kei commands are kei-cli; the Entra side is kei-directory-sync.
 ---
 
 # Open WebUI with Kei (openwebui-kei)
@@ -32,7 +32,7 @@ file changes.
 | Source | How to retrieve | Use for |
 | --- | --- | --- |
 | Setup guide | the `kei-openwebui` repository, `docs/setup.md` | The full walk-through this skill follows |
-| Tool definitions | `kei-openwebui` `docs/setup.md` section 3 and `docs/design.md` section “Tool specs from a file” | File-based v3 manifest, generated-catalog fallback, implementation entry points, and boot sync |
+| Tool definitions | `kei-openwebui` `docs/setup.md` section 3 and `docs/design.md` section “Tool specs from a file” | File-based v4 manifest, generated-catalog fallback, implementation entry points, and boot sync |
 | Design | `kei-openwebui` `docs/design.md` | The gate, agent sessions, supervisor order, known gaps |
 | Installed CLI | `kei help` | Exact `kei` flags for this release |
 | In this skill | [references/image-and-env.md](references/image-and-env.md), [references/tool-definitions.md](references/tool-definitions.md) | Environment table, mirroring, manifest loading and boot sync |
@@ -137,16 +137,17 @@ The code wins over this file. Never invent a flag or an environment variable. Th
     the tool sync only, never Open WebUI), and `KEI_PROXY_AUDIT` on a volume.
 
   Full table: [references/image-and-env.md](references/image-and-env.md).
-- **Versions.** The boot tool sync needs image v0.1.1 or later. File-based definitions use the Agentware `kei.tool-manifest/v3` format.
+- **Versions.** The boot tool sync needs image v0.1.1 or later. File-based definitions use the Agentware `kei.tool-manifest/v4` format, which needs image v0.5.0 or later. v0.5.0 ships kei-proxy 0.18.0, requests `kei.policy-bundle/v2`, and needs a control plane that acknowledges a v4 tool sync. Older images sync v3 only, so move the tools file to v4 in the same change as the image.
 
 ## 3. Tool definitions and the boot tool sync
 
 The plugin can load definitions from a deployment-provided manifest file. Set `KEI_OPENWEBUI_TOOLS_FILE` to the file path inside the container. The deployer’s CI/CD pipeline supplies the file (for example, mounts it read-only); keep it outside the image. The plugin reads it once at boot, so changes take effect after restart. Do not put a runtime token in the generated skill or manifest.
 
-Use Agentware’s existing `kei.tool-manifest/v3` shape and `ToolSpec`, not a new Open WebUI-specific schema. The Acme sample at `examples/tools.example.yaml` demonstrates the format. A tool has a `name`, `service`, `source`, `operation_class`, `route.harness_executor` and other v3 ToolSpec fields. For example, `acme.orders.list_orders` can route to the Open WebUI harness executor. The name is the action: policies target the exact `tool:<name>`.
+Use Agentware’s existing `kei.tool-manifest/v4` shape and `ToolSpec`, not a new Open WebUI-specific schema. The Acme sample at `examples/tools.example.yaml` demonstrates the format. A tool has a `name`, `service`, `source`, `operation_class`, `route.harness_executor` and other v4 ToolSpec fields. `sync_mode` is optional and must be `replace`: the image owns its installation’s tools, so it refuses `merge`. For example, `acme.orders.list_orders` can route to the Open WebUI harness executor. The name is the action: policies target the exact `tool:<name>`.
 
 ```yaml
-schema: kei.tool-manifest/v3
+schema: kei.tool-manifest/v4
+sync_mode: replace
 tools:
   - name: acme.orders.list_orders
     service: acme_orders
@@ -166,7 +167,7 @@ Tool implementations are code, supplied by installed Python packages. Each packa
 
 **Boot tool sync.** At boot, the plugin unmarshals the file with Agentware `ToolSpec` and calls `haikeilabs.agentware.kei.tool_sync.sync_tool_manifest`, which registers the manifest with Kei using `PUT /api/v1/runtime/tools` and the runtime token. It is a one-time boot action; updating the file requires a restart. The image’s generated catalog follows the same sync route when the variable is unset.
 
-The file loader fails closed on a missing or unreadable file, invalid YAML or manifest, an empty or duplicate tool list, an unavailable service implementation, or an unknown `method`. It reads exactly one safe YAML document, rejects anchors, aliases, merge keys, custom tags and duplicate mapping keys, and refuses files over 256 KiB. Missing or invalid implementation packages and sync failures also stop startup before Open WebUI serves. The file supports Agentware `kei.tool-manifest/v3`; see the [shared format documentation](https://github.com/HaikeiLabs/agentware/blob/main/docs/tool-manifest-v3.md).
+The file loader fails closed on a missing or unreadable file, invalid YAML or manifest, an empty or duplicate tool list, an unavailable service implementation, or an unknown `method`. It reads exactly one safe YAML document, rejects anchors, aliases, merge keys, custom tags and duplicate mapping keys, and refuses files over 256 KiB. Missing or invalid implementation packages and sync failures also stop startup before Open WebUI serves. The file must be `kei.tool-manifest/v4`. A file with an older schema is refused: regenerate it as v4 in the same change that updates the image.
 
 When no file is configured, tools are generated from contracts schemas at image build. Definition updates in that mode require rebuilding and redeploying the image.
 
@@ -212,7 +213,7 @@ installed. It is read-only and exits 1 on drift.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Tool call refused **`tool is not registered in the policy bundle`** (`tool_not_registered`) | Kei hasn't registered the tool: image older than v0.1.1, no generated definition or file-based manifest entry, the implementation is missing, the name differs from what the method sends, or the bundle hasn't refreshed | Boot log `tool sync: registered N tool(s)`; compare `--export-manifest` names with the refused name; wait a poll, check `policy show` `tool_count`. A permit can't help until the tool is registered |
-| Container refuses startup while loading tool definitions | The configured manifest is missing or invalid, has no tools or duplicate names, references an unavailable implementation, or contains an unknown method | Correct the v3 manifest and install the matching `tool_implementations` entry point; restart |
+| Container refuses startup while loading tool definitions | The configured manifest is missing or invalid, has no tools or duplicate names, references an unavailable implementation, or contains an unknown method | Correct the v4 manifest (an older schema is refused: regenerate the file as `kei.tool-manifest/v4`) and install the matching `tool_implementations` entry point; restart |
 | Container won't start: `tool sync with Kei failed: ... HTTP 401` | Wrong or rotated runtime token | Put the current credential in the secret manager, restart |
 | Same, `HTTP 404` | `KEI_RUNTIME_CONTROL_PLANE_URL` has a path (e.g. `/api/v1`) or is the wrong host | Use the base URL |
 | Same, `HTTP 409` | The tool name is registered by an admin or another installation | Rename, or remove the other registration |
