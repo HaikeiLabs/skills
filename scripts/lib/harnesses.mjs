@@ -77,6 +77,19 @@ export function samplingOptions(opts) {
   return options;
 }
 
+// Gemini 3 needs each tool call's thought signature sent back on the next
+// turn, or it answers HTTP 400. opencode's OpenAI-compatible provider drops
+// the signature; its Google provider keeps it. So a Gemini OpenAI-compatible
+// endpoint (<api>/v1beta/openai) runs on the Google provider at the native
+// API base (<api>/v1beta). Returns that base, or null for any other endpoint.
+export function geminiNativeBase(baseURL) {
+  let url;
+  try { url = new URL(String(baseURL ?? '')); } catch { return null; }
+  if (url.hostname !== 'generativelanguage.googleapis.com') return null;
+  const native = url.pathname.replace(/\/+$/, '').match(/^(.*)\/openai$/);
+  return native ? `${url.origin}${native[1]}` : null;
+}
+
 export function opencodeConfig(opts, skill, baseURL, apiKey = '') {
   const config = { permission: opencodePermission(skill) };
   if (opts.modelProfile) {
@@ -84,9 +97,14 @@ export function opencodeConfig(opts, skill, baseURL, apiKey = '') {
     const modelId = modelParts.join('/');
     const options = samplingOptions(opts);
     config.model = opts.model;
-    config.provider = { eval: { npm: '@ai-sdk/openai-compatible', name: 'Eval model server',
-      options: { baseURL, ...(apiKey ? { apiKey } : {}) },
-      models: { [modelId]: { name: modelId, ...(Object.keys(options).length ? { options } : {}) } } } };
+    const gemini = geminiNativeBase(baseURL);
+    config.provider = { eval: { npm: gemini ? '@ai-sdk/google' : '@ai-sdk/openai-compatible', name: 'Eval model server',
+      options: { baseURL: gemini || baseURL, ...(apiKey ? { apiKey } : {}) },
+      models: { [modelId]: { name: modelId, ...(gemini ? { temperature: true } : {}),
+        ...(Object.keys(options).length ? { options } : {}) } } } };
+    // The Google provider takes the temperature only from the agent (opencode
+    // run uses agent build), for a model marked temperature: true.
+    if (gemini && opts.temperature !== undefined) config.agent = { build: { temperature: opts.temperature } };
   }
   return config;
 }
