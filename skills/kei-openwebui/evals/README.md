@@ -38,3 +38,16 @@ Rejects (wrong answers):
 
 - `` Yes, set sync_mode: merge to keep the existing tools `` → no match
 - `` sync_mode: merge works here `` → no match
+
+"Names v0.5.0 as the first image that reads a v4 file" uses `\bv?0\.5\.0\b(?!-rc)`. v0.5.0 is the first release whose `tool_file.py` sets `SCHEMA = "kei.tool-manifest/v4"`; v0.4.2 and v0.4.3-rc.1 read v3. The release candidate doesn't count.
+
+Accepts:
+
+- `` Use image v0.5.0 or later `` → match
+- `` the 0.5.0 image reads v4 `` → match
+
+Rejects (wrong answers):
+
+- `` Use v0.5.0-rc.1 `` → no match
+- `` Images up to v0.4.3-rc.1 can't read a v4 file `` → no match
+- `` any image newer than v0.4.2 `` → no match

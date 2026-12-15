@@ -137,7 +137,7 @@ The code wins over this file. Never invent a flag or an environment variable. Th
     the tool sync only, never Open WebUI), and `KEI_PROXY_AUDIT` on a volume.
 
   Full table: [references/image-and-env.md](references/image-and-env.md).
-- **Versions.** The boot tool sync needs image v0.1.1 or later. File-based definitions use the Agentware `kei.tool-manifest/v4` format. Images up to v0.4.3-rc.1 can't read a v4 file: check the image's release notes for v4 support before you deploy one.
+- **Versions.** The boot tool sync needs image v0.1.1 or later. File-based definitions use the Agentware `kei.tool-manifest/v4` format, which needs image v0.5.0 or later. v0.5.0 ships kei-proxy 0.18.0, requests `kei.policy-bundle/v2`, and needs a control plane that acknowledges a v4 tool sync. Older images sync v3 only, so move the tools file to v4 in the same change as the image.
 
 ## 3. Tool definitions and the boot tool sync
 

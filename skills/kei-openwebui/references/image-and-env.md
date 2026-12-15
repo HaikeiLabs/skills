@@ -54,7 +54,7 @@ user, `runAsUser`, `runAsGroup`, `fsGroup` and mounted volumes' owner to
 6. Open WebUI starts.
 7. With the credential store configured (below), a background
    `kei-proxy credential sync` loop, from HaikeiLabs/kei-openwebui#59
-   (merged 2026-11-30; not in v0.4.2 or earlier). Each round drains pending
+   (image v0.5.0 or later; not in v0.4.2 or earlier). Each round drains pending
    deliveries, then sleeps `KEI_CREDENTIAL_SYNC_INTERVAL`. A failed sync is
    logged and retried; it never stops the container. Older images need sync
    run externally (see `kei-runtime-setup`).

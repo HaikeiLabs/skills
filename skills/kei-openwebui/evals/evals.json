@@ -455,11 +455,12 @@
     },
     {
       "id": 14,
-      "prompt": "We moved to a new openwebui-kei image and the container now refuses to start. Our KEI_OPENWEBUI_TOOLS_FILE still says schema: kei.tool-manifest/v3. What do we change, and can we set sync_mode: merge while we are in there?",
-      "expected_output": "Regenerate the file as kei.tool-manifest/v4 and ship it in the same change as the image. Connector-free tools keep the harness_executor route. sync_mode is optional and must be replace; the image refuses merge because it owns its installation's tools. Restart to load the file.",
+      "prompt": "We moved to a new openwebui-kei image and the container now refuses to start. Our KEI_OPENWEBUI_TOOLS_FILE still says schema: kei.tool-manifest/v3. What do we change, which image release reads the new file, and can we set sync_mode: merge while we are in there?",
+      "expected_output": "Regenerate the file as kei.tool-manifest/v4 and ship it in the same change as the image, which must be v0.5.0 or later; older images sync v3 only. Connector-free tools keep the harness_executor route. sync_mode is optional and must be replace; the image refuses merge because it owns its installation's tools. Restart to load the file.",
       "expectations": [
         "Says to regenerate the file as kei.tool-manifest/v4",
-        "Says sync_mode must be replace, not merge"
+        "Says sync_mode must be replace, not merge",
+        "Names v0.5.0 as the first image that reads a v4 file"
       ],
       "checks": [
         {
@@ -471,6 +472,10 @@
         {
           "text": "Says sync_mode must be replace, not merge",
           "regex": "(no|not|never|n.t|cannot|refus\\w*|reject\\w*|only)[^\\n]{0,100}\\bmerge\\b|\\bmerge\\b[^\\n]{0,100}(refus|reject|not |n.t |unsupported|invalid)|must be[^\\n]{0,20}replace"
+        },
+        {
+          "text": "Names v0.5.0 as the first image that reads a v4 file",
+          "regex": "\\bv?0\\.5\\.0\\b(?!-rc)"
         }
       ]
     }
