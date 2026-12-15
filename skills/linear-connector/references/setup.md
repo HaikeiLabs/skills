@@ -128,7 +128,7 @@ through that account.
    `kei` prints the Linear consent URL and opens it in your browser. Add
    `--no-browser` to print it only. Sign in to the Linear account the bot
    should use and select **Authorize**. You can also select **Connect OAuth**
-   on the connector in the console under **Data Connections**.
+   on the connector in the console under **Connectors**.
 
    **Not available yet:** this step fails until the hosted Linear OAuth app is
    configured.

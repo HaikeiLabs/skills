@@ -510,16 +510,17 @@ no `kei connectors bind` — the binding command group is
 `kei connector-bindings` (the similar-sounding `kei service-principals bind`
 binds a service principal to an installation, not a connector to an agent).
 Until you run a release that has it, the console can do the same registration
-and wiring, and manages group membership and policies under
-**Agents → Groups**.
+and wiring. Manage group membership under **Identity → Groups** and policies
+under **Governance → Policies**.
 
 ### Grant access (console)
 
 A harness-executor tool (for example, an Open WebUI tool pack) needs an exact
 `tool:<name>` permit, a registered tool, and a linked user. It does not need an
 agent-connector binding. Agent-connector bindings apply only to connector/MCP
-tools. A tool is not allowed just because the adapter exposes it; manage group
-membership and policies in the console under **Agents → Groups**.
+tools. A tool is not allowed just because the adapter exposes it; in the
+console, manage group membership under **Identity → Groups** and policies under
+**Governance → Policies**.
 
 Apply policies to the built-in autogroups: `autogroup:member` is everyone in
 the workspace (admins included), so a policy on it reaches every user's
