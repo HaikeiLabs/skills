@@ -12,6 +12,9 @@ export async function preflightModel({ model, baseUrl, apiKey = '', label = '', 
     if (!baseUrl) throw new Error('base URL is not set');
     const response = await fetchImpl(modelsUrl, { signal: AbortSignal.timeout(timeoutMs),
       ...(apiKey ? { headers: { Authorization: `Bearer ${apiKey}` } } : {}) });
+    // No models listing (Workers AI's OpenAI-compatible API answers 405):
+    // ask for one token of the model instead.
+    if (response.status === 405) return await completionProbe({ baseUrl, wanted, apiKey, label, timeoutMs, fetchImpl });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const body = await response.json();
     found = Array.isArray(body?.data)
@@ -22,6 +25,7 @@ export async function preflightModel({ model, baseUrl, apiKey = '', label = '', 
     if (found.includes(wanted) || found.includes(servedModel) || found.includes(`models/${servedModel}`)) return;
     detail = 'requested model is not served';
   } catch (error) {
+    if (error?.fromCompletionProbe) throw error;
     detail = error?.name === 'TimeoutError' || error?.name === 'AbortError'
       ? `request timed out after ${timeoutMs} ms`
       : (error?.message || 'request failed').replace(/[\r\n]+/g, ' ');
@@ -29,4 +33,26 @@ export async function preflightModel({ model, baseUrl, apiKey = '', label = '', 
   const models = found.length ? found.join(', ') : '(none)';
   const where = label ? `${label} /models` : modelsUrl;
   throw new Error(`model preflight failed: GET ${where}; wanted "${wanted}"; models found: ${models}; ${detail}`);
+}
+
+// A one-token chat completion proves the endpoint, the key and the model id
+// where there is no models listing. A 429 counts as served: the model
+// answered, the account is only at its request rate.
+async function completionProbe({ baseUrl, wanted, apiKey, label, timeoutMs, fetchImpl }) {
+  const url = `${String(baseUrl).replace(/\/+$/, '')}/chat/completions`;
+  let detail;
+  try {
+    const response = await fetchImpl(url, { method: 'POST', signal: AbortSignal.timeout(timeoutMs),
+      headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
+      body: JSON.stringify({ model: wanted.replace(/^eval\//, ''), messages: [{ role: 'user', content: 'ping' }], max_tokens: 1 }) });
+    if (response.ok || response.status === 429) return;
+    detail = `HTTP ${response.status}`;
+  } catch (error) {
+    detail = error?.name === 'TimeoutError' || error?.name === 'AbortError'
+      ? `request timed out after ${timeoutMs} ms`
+      : (error?.message || 'request failed').replace(/[\r\n]+/g, ' ');
+  }
+  const where = label ? `${label} /chat/completions` : url;
+  throw Object.assign(new Error(`model preflight failed: POST ${where}; wanted "${wanted}"; ${detail} (GET /models answered 405)`),
+    { fromCompletionProbe: true });
 }

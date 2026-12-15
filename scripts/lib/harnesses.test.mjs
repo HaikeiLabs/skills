@@ -226,3 +226,27 @@ test('pi refuses a Kei profile with a provider key: its read tool could open its
     rmSync(cwd, { recursive: true, force: true });
   }
 });
+
+// Gemini 3 needs each tool call's thought signature sent back on the next
+// turn (HTTP 400 "missing a thought_signature" otherwise). opencode's
+// OpenAI-compatible provider drops it, its Google provider keeps it, so a
+// Gemini OpenAI-compatible endpoint runs on the Google provider at the
+// native API base. That provider does not take the temperature from the
+// model options: opencode sends it only from the agent's temperature, and
+// only for a model marked temperature: true (opencode run uses agent build).
+test('opencode runs a Gemini endpoint on the Google provider, which keeps thought signatures', () => {
+  const config = opencodeConfig({ modelProfile: 'kei-gemini-flash', model: 'eval/gemini-3.8-flash', temperature: 0 }, SKILL,
+    'https://generativelanguage.googleapis.com/v1beta/openai/', 'k');
+  assert.deepEqual(config.provider.eval, { npm: '@ai-sdk/google', name: 'Eval model server',
+    options: { baseURL: 'https://generativelanguage.googleapis.com/v1beta', apiKey: 'k' },
+    models: { 'gemini-3.8-flash': { name: 'gemini-3.8-flash', temperature: true, options: { temperature: 0 } } } });
+  assert.equal(config.model, 'eval/gemini-3.8-flash');
+  assert.deepEqual(config.agent, { build: { temperature: 0 } });
+  // No temperature in the profile: no agent override.
+  assert.equal(opencodeConfig({ modelProfile: 'g', model: 'eval/gemini-3.8-flash' }, SKILL,
+    'https://generativelanguage.googleapis.com/v1beta/openai', 'k').agent, undefined);
+  // Any other endpoint keeps the OpenAI-compatible provider.
+  const other = opencodeConfig({ modelProfile: 'x', model: 'eval/m' }, SKILL, 'https://api.example/v1', 'k');
+  assert.equal(other.provider.eval.npm, '@ai-sdk/openai-compatible');
+  assert.equal(other.agent, undefined);
+});
