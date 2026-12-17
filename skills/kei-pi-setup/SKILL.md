@@ -1,6 +1,6 @@
 ---
 name: kei-pi-setup
-description: "Install and configure Kei's Pi adapter (`kei-lime-pi`), connect Pi to the local `kei-proxy` Unix socket, recommend a starter policy set (`shell:kei`, `shell:kei-proxy`, read-only shell basics, `tool:pi.read`) and create only the rows the user accepts, use existing `shell:` policies for Pi Bash, and verify fail-closed behavior. Use when setting up or updating Pi for Kei, choosing Pi's first policies, installing the Pi package, checking whether Pi calls use the daemon, or asking about Pi Bash policy and audit behavior. For generic Claude Code/Codex/OpenCode setup use `kei-harness-setup`; for creating or bootstrapping the runtime use `kei-runtime-setup`."
+description: "Install and configure Kei's Pi adapter (`kei-lime-pi`), connect Pi to the local `kei-proxy` Unix socket, recommend a starter policy set (`shell:kei`, `shell:kei-proxy`, read-only shell basics, `tool:pi.read`) and create only the rows the user accepts, use existing `shell:` policies for Pi Bash, explain that calls no policy names are left to Pi, and verify that denies block before execution. Use when setting up or updating Pi for Kei, choosing Pi's first policies, installing the Pi package, checking whether Pi calls use the daemon, or asking about Pi Bash policy and audit behavior. For generic Claude Code/Codex/OpenCode setup use `kei-harness-setup`; for creating or bootstrapping the runtime use `kei-runtime-setup`."
 ---
 
 # Set up Pi with Kei
@@ -12,8 +12,12 @@ contract; do not infer support from a policy or tool row alone.
 
 ## Quick answers
 
-- Installing packages does not itself grant policy permission; an active policy
-  must separately authorize an operation.
+- Installing packages does not itself grant policy permission.
+- Kei is deny-first. A Bash command or file call that no policy names
+  (`unmatched`) is left to Pi's own permission decision and runs; a deny
+  blocks. MCP tools, the connector tool, shell syntax Kei cannot parse,
+  registered file tools without a permit, and an unreachable runtime also
+  block. See "What Kei blocks".
 - The current Pi package does not implement `search_wiki` or `web_search`. If
   asked, say explicitly that the current package **does not implement** the
   named tool and a policy does not create its Pi-side executor. Do not call a
@@ -22,18 +26,57 @@ contract; do not infer support from a policy or tool row alone.
 - The raw command text is not stored or logged.
 - Pi Bash uses existing `shell:` policies, not a broad `tool:pi.bash` grant. If
   asked whether to grant `tool:pi.bash`, explicitly say no: use a `shell:` rule
-  instead. It requires `kei-proxy` 0.2.4 or later. Compound or unsupported
-  syntax is denied before execution. State explicitly that raw command text is
-  **not stored or logged** in the audit; the audit retains the SHA-256 argument
+  instead. It requires `kei-proxy` 0.2.4 or later. From 0.4.0, commands joined
+  with `&&`, `||`, `;` or `|` are checked one by one: a compound line is not
+  blocked for being compound, only when a command in it is denied. Syntax Kei
+  cannot parse is different: it is always blocked before execution. State
+  explicitly that raw command text is **not stored or logged** in the audit; the audit retains the SHA-256 argument
   digest. Do not rely on saying only that a digest is retained.
 - Before setting Pi up, show the user the recommended starter policies below
   and ask which to create. Create only the ones they accept.
 
 ## Recommend starter policies before setup
 
-Pi's Kei gate permits only what a policy allows, so a fresh setup without
-policies blocks almost every call. Before you install or configure anything,
-show the user this starter set, explain each row, and ask which rows to create.
+### What Kei blocks
+
+Kei answers each call with permit, deny or `unmatched` (no policy names it).
+Kei policies are deny-first: only a deny target is blocked, and an `unmatched`
+call falls back to the harness's own permission decision, as it does in
+Claude Code, Codex and OpenCode. For Pi's built-in tools (`read`, `write`,
+`edit` and Bash), `kei-lime-pi` blocks a deny and leaves an `unmatched` call
+to Pi. So a fresh setup with no policies does not block Bash commands; they
+run.
+
+Pi is stricter than that in these cases, which always block:
+
+- **Shell syntax Kei cannot parse**, such as `$(...)`, `$VAR`, globs, `~` or a
+  redirect to a file. No policy decides such a line, so it is unmatched in
+  Kei's policy model unless a deny target appears in the raw line, which
+  denies it (older `kei-proxy` versions answer deny for every such line).
+  `kei-lime-pi` blocks the line before execution either way.
+- **A registered file tool without a permit.** Once `pi.read`, `pi.write` or
+  `pi.edit` is registered from the adapter's tool manifest, the runtime
+  answers deny with `no_matching_policy`, not `unmatched`, until a policy such
+  as `tool:pi.read` permits it.
+- MCP tools and the connector tool without a permit.
+- Any call while the runtime cannot be reached or answers badly.
+
+A deny always wins over a permit, so "deny everything, then permit a few"
+cannot be written as policies. Tell the user plainly:
+
+- Kei denies are how to stop a call. A `shell:` permit does not unblock Pi
+  Bash; it records that a command is intended, in the audit and in
+  `kei harness sync`.
+- To limit what Pi can do at all, run it in an OS sandbox (for example an
+  OpenShell sandbox) with its own filesystem and network policy.
+
+Never say that Pi's Kei gate blocks by default or permits only what a policy
+allows.
+
+### The starter set
+
+Before you install or configure anything, show the user this starter set,
+explain each row, and ask which rows to create.
 The user may drop any row. Do not create a policy the user has not accepted,
 and do not add rows of your own.
 
@@ -57,7 +100,7 @@ Tell the user these things when you present the set:
   lets the agent change policies, including its own.
 - **A `shell:` row is an argv prefix.** `shell:git status` permits
   `git status --short` but not `git push`. `shell:cat` reads any file the OS
-  user can read. One simple command is evaluated at a time.
+  user can read. In a compound line, each command is checked on its own.
 - **`shell:*` and `tool:pi.bash` never permit a shell call.** Only a literal
   `shell:` prefix can, so do not offer either one as a shortcut.
 - **`tool:pi.read` is decided by tool name.** The runtime records the file's
@@ -96,9 +139,10 @@ deprecated; do not use them. Confirm a rule with
 - `HaikeiLabs/kei-lime-pi` installs the Pi extension. It does not create a
   runtime installation, connector binding, tool plan, or permission.
 
-Installing the packages does not itself grant policy permission; an active
-policy must separately authorize the operation. Tell users this when giving
-setup instructions. Install both from GitHub with Pi's package manager:
+Installing the packages does not itself grant policy permission, and it does
+not make Kei an allowlist: Bash commands that no policy names still run (see
+"What Kei blocks"). Tell users this when giving setup instructions.
+Install both from GitHub with Pi's package manager:
 
 ```sh
 pi install git:github.com/HaikeiLabs/skills
@@ -143,22 +187,30 @@ process-specific one.
 Pi `read`, `write`, and `edit` calls are intercepted before execution and
 mapped to `pi.read`, `pi.write`, and `pi.edit`. The request includes the
 canonical absolute path, an argument digest, framework, and span metadata; it
-does not send file contents or raw arguments. Only an explicit permit lets Pi
-execute the original local tool. Policies for these local file operations are
-separate from connector authorization. The active bundle must include the matching
-`pi.read`, `pi.write`, or `pi.edit` tool registration and policy; a missing
-registration or policy denies the call. A connector permit does not grant
+does not send file contents or raw arguments. A deny blocks the call, and an
+unmatched call is left to Pi. Policies for these local file operations are
+separate from connector authorization. Once the active bundle registers
+`pi.read`, `pi.write` or `pi.edit`, that tool needs a matching permit: without
+one the runtime denies the call with `no_matching_policy`. A connector permit does not grant
 local file access.
 
 ### Bash command policies
 
 **Short answer:** Pi Bash uses existing v2 `shell:` argv-prefix policies with
 harness kind `pi`, not a broad `tool:pi.bash` permission. Pi Bash requires
-`kei-proxy` 0.2.4 or later. Only one simple command in a restricted grammar is
-supported; compound commands and unsupported syntax are denied before execution.
+`kei-proxy` 0.2.4 or later. From 0.4.0, commands joined with `&&`, `||`, `;` or
+`|` are split, and each one is checked; older versions deny them. One denied
+command denies the whole line before any of it runs. Otherwise the line is not
+blocked: if a command matches no policy, the whole line is unmatched and is
+left to Pi's own decision. So answer "is compound syntax denied?" with "no,
+unless a command in it is denied". Syntax Kei cannot
+parse is blocked before execution: expansion and substitution (`$VAR`,
+`$(...)`), globs, subshells, background `&`, and redirects other than `2>&1`
+and output to `/dev/null`.
 When answering Bash questions, explicitly state all of these facts: existing
 `shell:` policies authorize the command; `kei-proxy` 0.2.4 or later is required;
-compound or unsupported syntax is denied before execution; raw command text is
+joined commands are checked one by one from 0.4.0; syntax Kei cannot parse is
+blocked before execution; raw command text is
 not stored or logged in audit; and the audit retains the SHA-256 argument digest.
 Do not answer the audit question with only “the audit stores a digest.”
 
@@ -168,9 +220,9 @@ Audit records retain the SHA-256 argument digest, decision, span ID, and any
 denial reason. Do not expect the original command to be shown or recovered from
 the digest.
 
-A permitted command still runs with Pi's user permissions; this gate is not an
-OS sandbox. Do not add a broad `tool:pi.bash` permit as a substitute for a
-`shell:` policy.
+A permitted or unmatched command runs with Pi's user permissions; this gate is
+not an OS sandbox. Do not add a broad `tool:pi.bash` permit as a substitute
+for a `shell:` policy.
 
 ### Connector tools
 
@@ -209,12 +261,14 @@ local permit followed by a direct provider call.
 the project-scoped entries.
 2. Start Pi and confirm the extension loads and `kei_connector` is available.
 3. Confirm `kei-proxy policy show` reports an active v2 bundle.
-4. Test a known-permitted operation and a deliberately unbound operation.
+4. Test a known-permitted operation and an operation a `--deny` policy names.
    The denied call must not execute, and a missing daemon, malformed response,
-   timeout, stale/invalid bundle, or missing policy must fail closed.
-5. For Bash, test one permitted simple command, an unmatched command, and
-   compound/unsupported syntax. Confirm denied calls do not execute and audit
-   records contain a digest rather than raw command text.
+   timeout, or stale/invalid bundle must fail closed. An unmatched Bash command
+   is left to Pi and runs; an unmatched MCP or connector call is blocked.
+5. For Bash, test one permitted command, one denied command, an unmatched
+   command (it runs), a compound line with one denied command, and syntax Kei
+   cannot parse, such as `$(...)`. Confirm blocked calls do not execute and
+   audit records contain a digest rather than raw command text.
 6. For connector tests, use a disposable read. Verify the decision in
    redacted audit metadata; do not log credentials or provider payloads.
 
@@ -232,9 +286,12 @@ observed before execution.
 - **Connector preflight denies:** verify the exact tool name and schemas, active
   v2 bundle, connector tool plan, agent binding, and matching policy. The
   extension cannot manufacture any of them.
-- **Bash reports unsupported simple-command syntax:** only one supported simple
-  command is evaluated. Remove shell composition or unsupported syntax; do not
+- **Bash reports syntax Kei cannot interpret:** rewrite the command without it
+  (see "Bash command policies") only if the meaning stays the same; do not
   retry by bypassing the adapter.
+- **Pi's `read`, `write` or `edit` is denied with `no_matching_policy`:** the
+  tool is registered but no policy permits it. Offer the user a permit such as
+  `tool:pi.read`.
 - **An unrecognized tool is blocked:** this is intentional. Add a reviewed Pi
   executor and runtime registration; do not bypass the gate or call the
   provider without the released credential.
@@ -258,11 +315,12 @@ kei-proxy policy show
 
 ## Realistic usage boundaries
 
-- Pi Bash is limited to the supported simple-command grammar and existing
-  `shell:` policies. This is not an OS sandbox for permitted commands. MCP and
-  arbitrary Pi extensions remain outside the gate.
-- Policy and runtime registration determine what is allowed; package
-  installation does not grant permission.
+- Pi Bash is limited to the supported shell grammar and existing `shell:`
+  policies. This is not an OS sandbox for commands that run. Code inside other
+  Pi extensions remains outside the gate.
+- Package installation does not grant permission.
+- Kei is not an allowlist for Pi Bash: unmatched commands run. Use deny
+  policies for what must stop, and an OS sandbox to bound the rest.
 - The starter set is a recommendation, not a default: nothing is created until
   the user accepts it. Standing policies cannot be limited to Pi, and the
   current runtime cannot narrow `tool:pi.read` to a path.
