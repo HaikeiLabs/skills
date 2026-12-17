@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { isUuid } from './kei.mjs';
+import { groupRssBytes, logOutOfBand } from './memory.mjs';
 
 export const DEFAULT_RUN_TIMEOUT_SECONDS = 600;
 
@@ -99,7 +100,18 @@ function positiveSeconds(value, label) {
 // The command runs in its own process group and the whole group is signalled,
 // so subprocesses the harness started cannot hold the output pipes open and
 // keep the run alive past the timeout.
-export function runCommand(cmd, args, { cwd, timeoutMs, env = {} }) {
+//
+// Each output stream keeps at most its last maxOutputBytes (outputTruncated
+// says so), so a harness that floods its output cannot grow this process.
+// With memoryLimitBytes, the group's resident memory is read every sampleMs;
+// a run over the limit is killed (SIGKILL: it may be growing by GiBs a
+// second), resolves with memoryExceeded, and is logged out of band with its
+// label, so a runaway case is named even when nothing else survives.
+export const DEFAULT_MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
+const MiB = 1024 * 1024;
+
+export function runCommand(cmd, args, { cwd, timeoutMs, env = {}, maxOutputBytes = DEFAULT_MAX_OUTPUT_BYTES,
+  memoryLimitBytes = null, sampleMs = 1000, label = '', readRss = (pgid) => groupRssBytes(pgid), log = logOutOfBand }) {
   return new Promise((resolve) => {
     const started = Date.now();
     // PWD follows cwd: opencode resolves its project from PWD, so an inherited
@@ -110,18 +122,41 @@ export function runCommand(cmd, args, { cwd, timeoutMs, env = {} }) {
     let stdout = '';
     let stderr = '';
     let timedOut = false;
-    child.stdout.on('data', (d) => { stdout += d; });
-    child.stderr.on('data', (d) => { stderr += d; });
+    let outputTruncated = false;
+    let memoryExceeded;
+    const keep = (text) => {
+      if (text.length <= maxOutputBytes) return text;
+      outputTruncated = true;
+      return text.slice(-maxOutputBytes);
+    };
+    child.stdout.on('data', (d) => { stdout = keep(stdout + d); });
+    child.stderr.on('data', (d) => { stderr = keep(stderr + d); });
+    const killGroup = (signal) => {
+      try {
+        process.kill(process.platform === 'win32' ? child.pid : -child.pid, signal);
+      } catch {
+        child.kill(signal);
+      }
+    };
+    const guard = memoryLimitBytes && child.pid ? setInterval(() => {
+      const rssBytes = readRss(child.pid);
+      if (rssBytes === null) { clearInterval(guard); return; } // no /proc: guard off
+      if (rssBytes <= memoryLimitBytes || memoryExceeded) return;
+      memoryExceeded = { rssBytes, limitBytes: memoryLimitBytes };
+      clearInterval(guard);
+      log(`agent-evals memory guard: killed ${cmd} for ${label || 'a run'} at ${Math.round(rssBytes / MiB)} MiB `
+        + `(limit ${Math.round(memoryLimitBytes / MiB)} MiB, pid ${child.pid}, after ${Math.round((Date.now() - started) / 1000)} s)`);
+      killGroup('SIGKILL');
+    }, sampleMs) : null;
+    const done = () => { clearTimeout(timer); if (guard) clearInterval(guard); };
+    const result = (code, err) => ({ code, stdout, stderr: err ?? stderr, ms: Date.now() - started, timedOut,
+      ...(outputTruncated ? { outputTruncated } : {}), ...(memoryExceeded ? { memoryExceeded } : {}) });
     const timer = setTimeout(() => {
       timedOut = true;
-      try {
-        process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGTERM');
-      } catch {
-        child.kill('SIGTERM');
-      }
+      killGroup('SIGTERM');
     }, timeoutMs);
-    child.on('error', (err) => { clearTimeout(timer); resolve({ code: -1, stdout, stderr: String(err), ms: Date.now() - started, timedOut }); });
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code, stdout, stderr, ms: Date.now() - started, timedOut }); });
+    child.on('error', (err) => { done(); resolve(result(-1, String(err))); });
+    child.on('close', (code) => { done(); resolve(result(code)); });
   });
 }
 
@@ -158,6 +193,10 @@ function lastLine(text) {
 // line). null when the harness exited cleanly, even with an empty answer:
 // that is the model's outcome, which noAnswer() grades as a failed run.
 export function runError(res) {
+  if (res.memoryExceeded) {
+    const { rssBytes, limitBytes } = res.memoryExceeded;
+    return `memory: the harness used ${Math.round(rssBytes / MiB)} MiB, over the ${Math.round(limitBytes / MiB)} MiB limit`;
+  }
   if (res.timedOut) return 'timeout';
   if (res.code !== 0) {
     const line = lastLine(res.stderr);

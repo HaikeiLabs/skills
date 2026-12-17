@@ -46,6 +46,12 @@
  * profile's run_timeout_seconds, else 600). A killed run is recorded as
  * timed_out in its timing.json and counted as a benchmark error "timeout".
  *
+ * On Linux each harness run is also killed when its process group's resident
+ * memory passes --memory-limit-mb (default 2048; 0 = off), counted as a
+ * benchmark error "memory: ...", and named in one line on the container's
+ * PID 1 stdout, which the cluster keeps even when the runner dies. One run
+ * that keeps growing then costs one case, not the whole eval job.
+ *
  * --cases selects which cases run: eval ids, not positions, as a list and/or
  * an inclusive range ("1-8", "3,7", "1-5,9"). The filter is applied before
  * repeats are counted, so N selected cases at R repeats are N x R runs; a
@@ -61,7 +67,7 @@
  *                              [--skills-dir DIR] [--out DIR] [--no-baseline]
  *                              [--jobs N] [--model M] [--cases SPEC] [--skip-long]
  *                              [--model-profile NAME] [--threshold N] [--repeats N]
- *                              [--run-timeout SECONDS] [--no-preflight] [--profiles FILE]
+ *                              [--run-timeout SECONDS] [--memory-limit-mb MB] [--no-preflight] [--profiles FILE]
  *   node scripts/run-evals.mjs --grade-only DIR    # (re)grade existing DIR/<eval>/<config>/outputs/response.md
  */
 import { execFileSync } from 'node:child_process';
@@ -77,12 +83,13 @@ import { resolveSkillsDir } from './lib/paths.mjs';
 import { HARNESSES } from './lib/harnesses.mjs';
 import { currentModelKey, resolveKeiModel } from './lib/kei.mjs';
 import { stageSkill } from './lib/stage.mjs';
+import { resolveMemoryLimitBytes } from './lib/memory.mjs';
 import { noAnswer, parseModelProfile, resolveRunTimeoutSeconds, runCommand, runError, stderrTail, timeoutSummary, timingRecord } from './lib/run.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function parseArgs(argv) {
-  const opts = { skills: [], skillsDir: null, harness: 'opencode', out: null, baseline: true, jobs: 4, model: null, modelProfile: null, profiles: null, threshold: 0.9, repeats: 1, repeatsProvided: false, gradeOnly: null, runTimeout: null, cases: null, caseFilter: null, preflight: true, skipLong: false, skippedSuites: [] };
+  const opts = { skills: [], skillsDir: null, harness: 'opencode', out: null, baseline: true, jobs: 4, model: null, modelProfile: null, profiles: null, threshold: 0.9, repeats: 1, repeatsProvided: false, gradeOnly: null, runTimeout: null, memoryLimitMb: undefined, cases: null, caseFilter: null, preflight: true, skipLong: false, skippedSuites: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--skill') opts.skills.push(argv[++i]);
@@ -100,6 +107,7 @@ function parseArgs(argv) {
     else if (a === '--repeats') { opts.repeats = Number(argv[++i]); opts.repeatsProvided = true; }
     else if (a === '--grade-only') opts.gradeOnly = argv[++i];
     else if (a === '--run-timeout') opts.runTimeout = argv[++i];
+    else if (a === '--memory-limit-mb') opts.memoryLimitMb = argv[++i];
     else if (a === '--cases') {
       opts.cases = argv[++i];
       if (opts.cases === undefined) throw new Error('--cases needs a case list such as 1-8 or 3,7');
@@ -133,6 +141,7 @@ function parseArgs(argv) {
   }
   if (opts.skipLong && opts.gradeOnly) throw new Error('--skip-long applies to a fresh run, not --grade-only');
   opts.runTimeoutSeconds = resolveRunTimeoutSeconds({ flag: opts.runTimeout, profile: profile?.runTimeoutSeconds });
+  opts.memoryLimitBytes = resolveMemoryLimitBytes(opts.memoryLimitMb);
   return opts;
 }
 
@@ -157,6 +166,7 @@ async function answer(skill, prompt, withSkill, opts, runDir) {
   let res;
   try {
     res = await runCommand(cmd, args, { cwd, timeoutMs: opts.runTimeoutSeconds * 1000,
+      memoryLimitBytes: opts.memoryLimitBytes, label: runDir.split(path.sep).slice(-3).join('/'),
       env: HARNESSES[opts.harness].env?.(opts, { cwd, skill, cleanup }) ?? {} });
   } finally {
     for (const dir of cleanup) fs.rmSync(dir, { recursive: true, force: true });
