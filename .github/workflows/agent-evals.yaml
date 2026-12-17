@@ -144,6 +144,15 @@ env:
   # with the same session. The runner itself holds no credential for them.
   CF_EVAL_ROLE_ARN: ${{ vars.AGENT_EVALS_CF_ROLE_ARN }}
   CF_EVAL_RUNTIME_SECRET: kei/ci/agent-evals/cf-runtime-token
+  # Where the shards keep their results: S3, not GitHub Actions artifact
+  # storage (its org-wide quota turned passing shards red). Keys are
+  # s3://<bucket>/<repo>/<run_id>/<run_attempt>/<shard>/. Each step that reads
+  # or writes assumes this repository's own role (GitHub OIDC; HaikeiLabs/kei
+  # infra/ci-eval-results.tf), which reaches only <repo>/ in the bucket, and
+  # passes the session to that step alone. The AWS CLI runs pinned through uvx.
+  RESULTS_BUCKET: ${{ vars.AGENT_EVALS_RESULTS_BUCKET }}
+  RESULTS_ROLE_ARN: ${{ vars.AGENT_EVALS_RESULTS_ROLE_ARN }}
+  AWSCLI: "awscli==1.46.3"
   # Runs per case (HAI-521, owner decision 2026-10-13): 1 on a pull request,
   # so the gate stays fast; 3 on the nightly sweep, the averaged record. A
   # suite scores passed runs / total runs, the average over repeats, and
@@ -562,14 +571,39 @@ jobs:
       # that recorded a result in an earlier attempt keeps it and does not run
       # again, so a score failure stays a failure; only a shard that recorded
       # nothing (its runner died first) is evaluated anew.
-      - name: Look for this shard's earlier result
-        id: earlier
+      - name: Credentials for the earlier result
+        id: earlier-aws
         if: github.run_attempt > 1
         continue-on-error: true
-        uses: actions/download-artifact@v8
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          name: agent-evals-${{ env.EVAL_KIND }}-${{ matrix.profile }}-shard-${{ matrix.shard }}
-          path: _eval/earlier
+          role-to-assume: ${{ env.RESULTS_ROLE_ARN }}
+          aws-region: us-east-1
+          output-credentials: true
+          output-env-credentials: false
+
+      - name: Look for this shard's earlier result
+        id: earlier
+        if: steps.earlier-aws.outcome == 'success'
+        continue-on-error: true
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.earlier-aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.earlier-aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.earlier-aws.outputs.aws-session-token }}
+          AWS_REGION: us-east-1
+          SHARD: agent-evals-${{ env.EVAL_KIND }}-${{ matrix.profile }}-shard-${{ matrix.shard }}
+        run: |
+          # The latest earlier attempt of this run that recorded this shard.
+          repo=$(printf '%s' "${GITHUB_REPOSITORY#*/}" | tr '[:upper:]' '[:lower:]')
+          for ((a = GITHUB_RUN_ATTEMPT - 1; a >= 1; a--)); do
+            if uvx --from "$AWSCLI" aws s3 cp --only-show-errors \
+                "s3://$RESULTS_BUCKET/$repo/$GITHUB_RUN_ID/$a/$SHARD/status.json" _eval/earlier/status.json 2>/dev/null; then
+              echo "attempt $a recorded this shard"
+              exit 0
+            fi
+          done
+          echo "no earlier attempt recorded this shard"
+          exit 1
 
       - name: Reuse this shard's earlier result
         id: reuse
@@ -945,19 +979,34 @@ jobs:
             '{profile:$p, kind:$k, status:$s, message:$m}' > "$OUT/status.json"
           echo "status=$status" >> "$GITHUB_OUTPUT"
 
+      - name: Credentials for the results bucket
+        id: results-aws
+        if: always() && steps.reuse.outputs.status == ''
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ env.RESULTS_ROLE_ARN }}
+          aws-region: us-east-1
+          output-credentials: true
+          output-env-credentials: false
+
+      # A re-run attempt writes its own prefix: the report reads the latest
+      # attempt of each shard.
       - name: Upload results
         if: always() && steps.reuse.outputs.status == ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: agent-evals-${{ env.EVAL_KIND }}-${{ matrix.profile }}-shard-${{ matrix.shard }}
-          path: |
-            _eval/out/**/benchmark.json
-            _eval/out/**/benchmark.md
-            _eval/out/status.json
-          if-no-files-found: warn
-          retention-days: 30
-          # A re-run attempt replaces what a lost attempt left.
-          overwrite: true
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.results-aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.results-aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.results-aws.outputs.aws-session-token }}
+          AWS_REGION: us-east-1
+          SHARD: agent-evals-${{ env.EVAL_KIND }}-${{ matrix.profile }}-shard-${{ matrix.shard }}
+        run: |
+          [ -n "$RESULTS_BUCKET" ] || { echo "::error::the repository variable AGENT_EVALS_RESULTS_BUCKET is not set" >&2; exit 1; }
+          repo=$(printf '%s' "${GITHUB_REPOSITORY#*/}" | tr '[:upper:]' '[:lower:]')
+          dest="s3://$RESULTS_BUCKET/$repo/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT/$SHARD/"
+          uvx --from "$AWSCLI" aws s3 cp --recursive --only-show-errors _eval/out "$dest" \
+            --exclude '*' --include status.json --include benchmark.json --include benchmark.md \
+            --include '*/benchmark.json' --include '*/benchmark.md'
+          echo "Results of \`$SHARD\`: \`$dest\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check the outcome
         env:
@@ -1009,15 +1058,51 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+      # Only for the results bucket role (Download results).
+      id-token: write
     steps:
       # A shard killed before its upload leaves nothing to download; the
-      # report must still run, so a failed download never stops it.
-      - if: needs.eval.result != 'skipped' || needs.eval-serial.result != 'skipped'
+      # report must still run, so a failed download never stops it. A fork
+      # pull request runs no shard (and gets no OIDC token): nothing to read.
+      - name: Credentials to read the results
+        id: results-aws
+        if: needs.eval.result != 'skipped' || needs.eval-serial.result != 'skipped'
         continue-on-error: true
-        uses: actions/download-artifact@v8
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          pattern: agent-evals-${{ env.EVAL_KIND }}-*
-          path: results
+          role-to-assume: ${{ env.RESULTS_ROLE_ARN }}
+          aws-region: us-east-1
+          output-credentials: true
+          output-env-credentials: false
+
+      - if: steps.results-aws.outcome == 'success'
+        continue-on-error: true
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Download results
+        if: steps.results-aws.outcome == 'success'
+        continue-on-error: true
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.results-aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.results-aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.results-aws.outputs.aws-session-token }}
+          AWS_REGION: us-east-1
+        run: |
+          repo=$(printf '%s' "${GITHUB_REPOSITORY#*/}" | tr '[:upper:]' '[:lower:]')
+          uvx --from "$AWSCLI" aws s3 cp --recursive --only-show-errors \
+            "s3://$RESULTS_BUCKET/$repo/$GITHUB_RUN_ID/" _eval/s3 --exclude '*' --include "*/agent-evals-$EVAL_KIND-*"
+          # One directory per shard, as the report reads them; oldest attempt
+          # first, so a later attempt's copy of a shard replaces an earlier one.
+          mkdir -p results
+          for attempt in $(ls _eval/s3 2>/dev/null | sort -n); do
+            for shard in "_eval/s3/$attempt/agent-evals-$EVAL_KIND-"*/; do
+              [ -d "$shard" ] || continue
+              name=$(basename "$shard")
+              rm -rf "results/$name"
+              cp -R "$shard" "results/$name"
+            done
+          done
+          echo "Read $(ls results | wc -l | tr -d ' ') shard(s) from s3://$RESULTS_BUCKET/$repo/$GITHUB_RUN_ID/" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Summarize and comment
         id: report
