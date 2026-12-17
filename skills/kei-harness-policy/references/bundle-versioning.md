@@ -26,6 +26,11 @@ ID-based grants with an expiry, reason, and approver. Never use email addresses
 or org roles as policy sources. Matching denies win, there is no priority, and
 bindings are wiring that does not authorize access.
 
+On kei-proxy 0.19.0 or later, matching group denies also apply to the calling
+agent's groups; those groups never grant permits. Older runtimes ignore agent
+groups. The catalog sends their memberships only to runtimes at 0.19.0 or later,
+and rollout is ongoing.
+
 ## Inspect and refresh
 
 Use the proxy's supported commands to inspect or refresh the local bundle:

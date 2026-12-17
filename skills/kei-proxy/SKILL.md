@@ -566,6 +566,12 @@ the CLI.
 
 The tenant-side **local PDP** is implemented in the runtime daemon. The
 daemon's socket authorize route decides from the locally synced policy bundle.
+On kei-proxy 0.19.0 or later, a group deny also applies to the calling agent's
+groups across harness tools, plans, shell commands, and MCP tools. Agent groups
+never grant permits; permits come from the user's groups or autogroups. Deny
+precedence is unchanged. Older runtimes ignore agent groups; the catalog sends
+their memberships only to runtimes at 0.19.0 or later, and rollout is ongoing.
+
 The runtime's intended boundaries are:
 
 - Make the allow/deny decision **locally on each protected invocation** — with
