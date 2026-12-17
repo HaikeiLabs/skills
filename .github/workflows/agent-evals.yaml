@@ -117,7 +117,11 @@ env:
   # key by reference (#187) plus the Kei CI profiles, which the skill grader
   # reads from this pinned checkout, now including the Workers AI profiles
   # (kei-cf-glm-5.3, kei-cf-qwen3.8-27b); the Gemini profile sends no seed.
-  EVAL_RUNNER_REF: "f54a1649bf5b3ccfdbc0b3761b76623c8085664d"
+  # The memory guard (#223): a harness run over 2 GiB is ended and counted
+  # as a run error instead of taking the runner down with the whole shard.
+  EVAL_RUNNER_REF: "1f798e65a137c4a08049b18bc1cdca4e5ac7bf7a"
+  # One harness run at a time per eval job (see the probe step).
+  EVAL_MAX_JOBS: "1"
   # EDIT-END settings
   EVAL_THRESHOLD: "0.90"
   # EV-C1 §3 profile names. The gate runs the backend: kei profiles as a Kei
@@ -683,6 +687,15 @@ jobs:
           elif [[ ! "$jobs" =~ ^[1-9][0-9]?$ ]]; then
             echo "::error::profile $PROFILE has an invalid concurrency in $profiles_file: $jobs" >&2
             exit 1
+          fi
+          # EVAL_MAX_JOBS (settings) caps it: with it at 1 a job runs one
+          # harness at a time and stays near 3 GiB on the eval runners.
+          if [[ -n "${EVAL_MAX_JOBS:-}" ]]; then
+            if [[ ! "$EVAL_MAX_JOBS" =~ ^[1-9][0-9]?$ ]]; then
+              echo "::error::EVAL_MAX_JOBS must be a positive integer, got $EVAL_MAX_JOBS" >&2
+              exit 1
+            fi
+            (( jobs > EVAL_MAX_JOBS )) && jobs=$EVAL_MAX_JOBS
           fi
           echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
           echo "$PROFILE: $jobs concurrent evals"
