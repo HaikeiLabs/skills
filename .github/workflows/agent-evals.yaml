@@ -126,12 +126,13 @@ env:
   EVAL_THRESHOLD: "0.90"
   # EV-C1 §3 profile names. The gate runs the backend: kei profiles as a Kei
   # agent: the runner's in-container kei-proxy serve resolves each one.
-  EVAL_PROFILES: '["kei-gemini-flash", "kei-bedrock-qwen3-coder", "kei-glm-5.3-flash", "kei-qwen3.8-27b", "kei-cf-glm-5.3", "kei-cf-qwen3.8-27b"]'
+  EVAL_PROFILES: '["kei-gemini-flash", "kei-bedrock-qwen3-coder", "kei-cf-glm-5.3", "kei-cf-qwen3.8-27b"]'
   # The EVAL_PROFILES that do not gate: their shards run and appear in the
   # comment as informational, but a low score or an error never fails
   # agent-evals-report. Every profile not listed here gates. The Workers AI
-  # profiles (kei-cf-*) are report-only until one clean nightly; then they
-  # replace the self-hosted GLM and Qwen profiles.
+  # profiles (kei-cf-*) are report-only until one clean nightly. The Kei
+  # profiles of the self-hosted GLM and Qwen left CI: its runners no longer
+  # have access to those models.
   REPORT_ONLY_PROFILES: '["kei-cf-glm-5.3", "kei-cf-qwen3.8-27b"]'
   # Profiles whose shards run one at a time (the eval-serial job): Workers AI
   # allows GLM-5.3 20 requests a minute per account. AI Gateway's prepaid
@@ -165,7 +166,7 @@ env:
   # at 71 shards per profile, more than GitHub's 256 jobs per matrix). They
   # run each case once until they move to other hosts. A profile not named
   # here keeps EVAL_REPEATS.
-  EVAL_REPEATS_BY_PROFILE: '{"kei-gemini-flash": 1, "kei-bedrock-qwen3-coder": 1, "kei-glm-5.3-flash": 1, "kei-qwen3.8-27b": 1, "kei-cf-glm-5.3": 1, "kei-cf-qwen3.8-27b": 1}'
+  EVAL_REPEATS_BY_PROFILE: '{"kei-gemini-flash": 1, "kei-bedrock-qwen3-coder": 1, "kei-cf-glm-5.3": 1, "kei-cf-qwen3.8-27b": 1}'
   # Runs (cases x repeats) per eval job, for a profile without shard_runs in
   # the repository's evals/model-profiles.yaml. scope packs the selected suites
   # into shards separately for each profile, of about that profile's

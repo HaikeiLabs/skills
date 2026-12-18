@@ -67,27 +67,7 @@ profiles:
     shard_runs: 8
     temperature: 0
     seed: 42
-  kei-glm-5.3-flash:
-    backend: kei
-    kei_model_profile: glm-5.3-flash
-    concurrency: 2
-    run_timeout_seconds: 1800
-    shard_runs: 8
-    temperature: 0
-    seed: 42
-    thinking: true
-  kei-qwen3.8-27b:
-    backend: kei
-    kei_model_profile: qwen3.8-27b
-    concurrency: 1
-    run_timeout_seconds: 1800
-    shard_runs: 8
-    temperature: 0.6
-    top_p: 0.95
-    top_k: 20
-    seed: 42
-    thinking: true
-  # Workers AI (Cloudflare): the same two models, by Kei profiles in the ci
+  # Workers AI (Cloudflare): GLM-5.3 and Qwen 3.8, by Kei profiles in the ci
   # workspace, read by the installation "CI Cloudflare evals". CI runs them
   # report-only (REPORT_ONLY_PROFILES) until one clean nightly.
   kei-cf-glm-5.3:
