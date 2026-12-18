@@ -288,6 +288,12 @@ Policy sources are limited to custom groups and two autogroups:
   `path:/workspace/project`. “Bindings are wiring between resources; they do
   not authorize access.”
 
+On kei-proxy 0.19.0 or later, a group deny also applies to an agent in that
+group across harness tools, plans, shell commands, and MCP tools. Agent groups
+never grant a permit; permits come from the user's groups or autogroups. Deny
+precedence is unchanged. Older runtimes ignore agent groups; the catalog sends
+their memberships only to runtimes at 0.19.0 or later, and rollout is ongoing.
+
 For the human-facing explanation and policy examples, direct admins to “the
 Policies and Groups reference in the Kei console.” This skill keeps only the
 CLI syntax and harness-specific behavior.

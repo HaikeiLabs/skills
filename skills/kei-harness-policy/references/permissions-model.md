@@ -23,6 +23,12 @@ only the boundaries relevant to harness command policies.
 - A binding wires an installation to a resource or configuration. It does not
   authorize access.
 
+On kei-proxy 0.19.0 or later, group denies also match the calling agent's
+groups; agent groups never grant permits, which come from the user's groups or
+autogroups. This applies to harness tools, plans, shell commands, and MCP tools;
+deny precedence is unchanged. Older runtimes ignore agent groups. The catalog
+sends agent groups only to runtimes at 0.19.0 or later, with rollout ongoing.
+
 Use the installed CLI's help for command syntax:
 
 ```sh

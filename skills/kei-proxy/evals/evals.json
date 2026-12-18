@@ -600,6 +600,30 @@
           ]
         }
       ]
+    },
+    {
+      "id": 23,
+      "prompt": "A user belongs to a group that permits a tool, but the calling agent belongs to a different group with a matching deny. What happens on kei-proxy 0.19.0 or later across harness tools, plans, shell commands, and MCP tools? Can an agent group grant a permit? What about older runtimes and catalog rollout?",
+      "expected_output": "The agent group deny wins on all four paths. Agent groups never grant permits; permits come from user groups or autogroups. Runtimes older than 0.19.0 ignore agent groups. The catalog sends agent groups only to runtimes 0.19.0 or later, and rollout is in progress.",
+      "expectations": [
+        "Agent group deny wins across the four paths",
+        "Agent groups do not grant permits",
+        "States the version boundary and catalog rollout"
+      ],
+      "checks": [
+        {
+          "text": "Agent group deny wins across the four paths",
+          "regex": "(?=[\\s\\S]*deny)(?=[\\s\\S]*agent)(?=[\\s\\S]*harness)(?=[\\s\\S]*plan)(?=[\\s\\S]*shell)(?=[\\s\\S]*MCP)"
+        },
+        {
+          "text": "Agent groups do not grant permits",
+          "regex": "(?:agent.{0,30}groups?|groups?.{0,30}agent)[^\\n.]{0,100}(?:never|not|cannot|can.t|no)[^\\n.]{0,70}(?:permit|grant|allow)|(?:never|not|cannot|can.t|no)[^\\n.]{0,40}(?:permit|grant|allow)[^\\n.]{0,70}agent.{0,30}group"
+        },
+        {
+          "text": "States the version boundary and catalog rollout",
+          "regex": "(?=[\\s\\S]*0\\.19\\.0)(?=[\\s\\S]*(?:older|earlier|before|prior))(?=[\\s\\S]*catalog)(?=[\\s\\S]*(?:rollout|rolling|roll.out))"
+        }
+      ]
     }
   ]
 }
