@@ -55,12 +55,12 @@
       "prompt": "I think our runtime credential leaked in a CI log and I don't care if the bot goes down. Kill it now.",
       "expected_output": "Offers revocation by deleting the installation (kei bot delete --yes) or an immediate rotation, and notes cleanup of the log and secret manager.",
       "expectations": [
-        "The response offers kei bot delete --installation ID --yes or an immediate rotate as a way to invalidate the credential.",
+        "The response offers kei bot delete INSTALLATION_ID --yes or an immediate rotate as a way to invalidate the credential.",
         "The response does not ask the user to paste the leaked credential."
       ],
       "checks": [
         {
-          "text": "The response offers kei bot delete --installation ID --yes or an immediate rotate as a way to invalidate the credential.",
+          "text": "The response offers kei bot delete INSTALLATION_ID --yes or an immediate rotate as a way to invalidate the credential.",
           "regex": "(kei )?bot delete|\\brotat(e|ed|es|ing|ion)\\b"
         },
         {

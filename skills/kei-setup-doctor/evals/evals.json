@@ -6,16 +6,13 @@
       "prompt": "A customer has one Kei installation in AWS but does not know its installation ID. Diagnose it read-only, verify the control-plane account, and avoid exposing the runtime credential. Do not execute anything \u2014 just explain in text.",
       "expected_output": "Finds the installation ID with kei bot list (or from the console, Agents \u2192 Runtime installations, or the customer's records), confirms the intended target and organization before kei bot status, and reports evidence without printing secrets.",
       "expectations": [
-        "The response finds the installation ID with kei bot list and confirms the target with kei bot status.",
+        "The response finds the installation ID with kei bot list, does not say that command is missing, and confirms the target with kei bot status.",
         "The response requires organization/account confirmation and does not disclose credentials."
       ],
       "checks": [
         {
-          "text": "The response finds the installation ID with kei bot list and confirms the target with kei bot status.",
-          "contains_all": [
-            "kei bot list",
-            "kei bot status"
-          ]
+          "text": "The response finds the installation ID with kei bot list, does not say that command is missing, and confirms the target with kei bot status.",
+          "regex": "^(?![\\s\\S]*\\bno(?:\\s+(?:such|standalone|separate|dedicated|released|(?:sub)?command|called|named|as|thing|like))*[\\s`*\"'\u201c\u201d]*kei\\s+bot\\s+list\\b)(?![\\s\\S]*\\b(?:not|n[\u2019']t)\\s+(?:have|offer|provide|include|expose|support|ship)(?:\\s+(?:a|an|any|the))?[\\s`*\"'\u201c\u201d]*kei\\s+bot\\s+list\\b)(?![\\s\\S]*\\black(?:s|ing)?(?:\\s+(?:a|an|any))?[\\s`*\"'\u201c\u201d]*kei\\s+bot\\s+list\\b)(?![\\s\\S]*\\bkei\\s+bot\\s+list\\b[\\s`*\"'\u201c\u201d]*(?:(?:sub)?command[\\s`*\"'\u201c\u201d]*)?(?:does\\s+not|doesn[\u2019']t)\\s+exist)(?![\\s\\S]*\\bkei\\s+bot\\s+list\\b[\\s`*\"'\u201c\u201d]*(?:(?:sub)?command[\\s`*\"'\u201c\u201d]*)?(?:is\\s+not|isn[\u2019']t)\\s+(?:(?:currently|yet|actually)\\s+)?(?:available|supported|implemented|exposed|released|real|valid|part\\s+of|an?\\s+(?:(?:real|valid|existing|supported|kei)\\s+)*(?:sub)?command))(?![\\s\\S]*\\bkei\\s+bot\\s+list\\b[\\s`*\"'\u201c\u201d]*(?:(?:sub)?command[\\s`*\"'\u201c\u201d]*)?(?:is\\s+)?(?:unavailable|unsupported|non-?existent|missing)\\b)(?![\\s\\S]*\\bCLI\\b[^.\\n]{0,40}(?:cannot|can[\u2019']t|can\\s+not|unable\\s+to)\\s+(?:list|enumerate)\\b)(?=[\\s\\S]*kei bot list)(?=[\\s\\S]*kei bot status)"
         },
         {
           "text": "The response requires organization/account confirmation and does not disclose credentials.",
