@@ -672,9 +672,10 @@ How a deployed runtime then uses the profile (read of `secret_ref`, credential
 sync, or a secret reference) is in `kei-runtime-setup`.
 
 **Workspace overrides (v0.1.34+).** `kei credential-store get --workspace WS`
-and `kei credential-store put --workspace WS` read or write a workspace-level
-credential store override, separate from the organization-level store. Without
-`--workspace`, the commands address the organization store. If no override
+reads a workspace-level credential store override, separate from the
+organization-level store. Without `--workspace` it reads the organization
+store. `put` and `update` have no `--workspace` flag and always write the
+organization store. If no override
 exists for a workspace, `get --workspace WS` reports that the workspace uses
 the organization's store.
 - `kei model-profiles test` (v0.1.14 or later) does what the console's

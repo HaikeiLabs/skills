@@ -430,7 +430,7 @@ harnesses and is auto-discovered by sync. There is no VS Code extension, and
 whether the Cursor editor honors `cli-config.json` is undocumented — do not
 promise editor enforcement.
 
-These commands shipped in kei-cli v0.3.0 (v0.3.7 is current). Check `kei help`
+These commands shipped in kei-cli v0.3.0. Check `kei help`
 for what your installed version accepts.
 
 ## 4. Pass identity on every protected call
@@ -532,7 +532,7 @@ and nothing more: if connector calls are still denied after creating a
 binding, the workspace policy has no matching allow — fix the policy, not the
 binding.
 
-`kei connector-bindings` shipped in kei-cli v0.3.0 (v0.3.7 is current); check
+`kei connector-bindings` shipped in kei-cli v0.3.0; check
 `kei --version` and `kei help` for the installed
 binary: an older CLI prints `unknown command "connector-bindings"`. There is
 no `kei connectors bind` — the binding command group is
