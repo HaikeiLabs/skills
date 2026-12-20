@@ -348,6 +348,35 @@ agent already has a harness on that installation; `no default agent found`
 means set a default agent with `kei bot agents add --default` or pass
 `--agent`.
 
+### Where an SDK harness's agent comes from
+
+An SDK (Agentware) harness, including a service that acts with its own
+permissions and not a person's, needs an agent before `kei harness add`. Create
+the agent, create the installation with it, then mint the credential:
+
+```sh
+kei agents create --name "acme-agent" --workspace WS                            # prints AGENT_ID
+kei bot init --platform cli --name "acme-service" --agent AGENT_ID --workspace WS  # prints INSTALLATION_ID
+kei bot credential --installation INSTALLATION_ID --workspace WS | <secret-manager import>
+kei harness add --kind custom --installation INSTALLATION_ID --agent AGENT_ID
+```
+
+- **The installation ID is not the agent ID.** The installation is the deployed
+  runtime and owns the credential; the agent is the identity that acts through
+  it. Both are UUIDs, so a swapped pair looks valid. Find them with
+  `kei bot list` (installations), `kei agents list --workspace WS` (agents),
+  and `kei bot agents list --installation INSTALLATION_ID` (the agents on one
+  installation).
+- For an installation that already exists, attach the agent with
+  `kei bot agents add --installation INSTALLATION_ID --agent AGENT_ID --default`.
+- Without `--agent`, the first `kei bot credential` creates a default agent
+  named after the installation; read its ID with `kei bot agents list`.
+- `kei agents create` gives the agent its own principal. Give it permissions
+  through a group: `kei groups members add GROUP --agent AGENT_ID --workspace WS`.
+  Only a service principal you created separately
+  (`kei service-principals create`) also needs
+  `kei service-principals bind NAME --installation INSTALLATION_ID --agent AGENT_ID --workspace WS`.
+
 ### Desktop harnesses: auto-discovered by sync
 
 A harness is keyed by the **agent** (3NF): its identity is
@@ -495,8 +524,8 @@ kei connector-bindings create --agent AGENT_ID --connector CONNECTOR_ID [--capab
 kei connector-bindings delete BINDING_ID --workspace WORKSPACE --yes
 ```
 
-`--agent` is the agent's UUID (find it with `kei bot agents list
---installation ID` or in the console); `--connector` takes a connector ID or
+`--agent` is the agent's UUID, not the installation's (find it with
+`kei agents list`, `kei bot agents list --installation ID`, or in the console); `--connector` takes a connector ID or
 name; `--capabilities` defaults to the connector's declared capabilities;
 `delete` removes the binding immediately, so it needs `--yes`. `create` wires
 and nothing more: if connector calls are still denied after creating a
@@ -1015,8 +1044,8 @@ kei connector-bindings list --workspace WS --json        # agent↔connector wir
 - A connector binding is wiring only (ADR-038 §4); it never gates permission.
   Allow/deny comes from workspace policy — group membership and matching
   targets — so a binding alone proves nothing about access.
-- Agent creation/general CRUD remain outside the CLI; existing agents can be
-  moved with `kei agents move` (preview with `--dry-run` first).
+- Agents are created, listed, updated, and deleted with `kei agents`, and moved
+  with `kei agents move` (preview with `--dry-run` first).
 - The explicit Harness resource and short-lived runtime identity in the ADRs
   are planned. Do not present them as available.
 - The installation-claim handshake IS available for chat-platform

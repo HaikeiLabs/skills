@@ -3,7 +3,7 @@
 Enumerated from `cmd/abac-engine/main.go` (kei repo). This is the ground truth;
 if a skill or doc disagrees with this table, this table and the code win.
 
-The Kei API exposes **99 distinct `/api/v1/*` route paths**. Each row shows
+The Kei API exposes **110 distinct `/api/v1/*` route paths**. Each row shows
 the route path and the HTTP methods registered on it. Routes marked **(runtime)**
 are the harness/runtime surface authenticated by the harness bearer scheme and
 exempt from the `X-KEI-API-Key` service credential. `/api/v1/authorize` is also
@@ -94,12 +94,21 @@ reached through the trusted web proxy.
 
 ## Policies
 
+Policies belong to a workspace and are served by `kei-policy-catalog`. The older
+flat `/api/v1/policies` routes are gone.
+
 | Method | Route |
 |--------|-------|
-| GET | `/api/v1/policies` |
-| POST | `/api/v1/policies` |
-| PUT | `/api/v1/policies/{id}` |
-| DELETE | `/api/v1/policies/{id}` |
+| GET | `/api/v1/organizations/{org}/workspaces/{ws}/policies` |
+| POST | `/api/v1/organizations/{org}/workspaces/{ws}/policies` |
+| GET | `/api/v1/organizations/{org}/workspaces/{ws}/policies/{id}` |
+| PATCH | `/api/v1/organizations/{org}/workspaces/{ws}/policies/{id}` |
+| DELETE | `/api/v1/organizations/{org}/workspaces/{ws}/policies/{id}` |
+| POST | `/api/v1/organizations/{org}/workspaces/{ws}/policies:test` |
+| POST | `/api/v1/organizations/{org}/workspaces/{ws}/policies:batchTest` |
+| POST | `/api/v1/organizations/{org}/workspaces/{ws}/policies:explain` |
+| POST | `/api/v1/organizations/{org}/workspaces/{ws}/policies:migrationReport` |
+| GET | `/api/v1/organizations/{org}/workspaces/{ws}/policies:skipped` |
 
 ## Resources
 
@@ -129,7 +138,7 @@ reached through the trusted web proxy.
 | POST | `/api/v1/invitations` |
 | GET | `/api/v1/invitations/{token}` |
 | DELETE | `/api/v1/invitations/{token}` |
-| POST | `/api/v1/invitations/{token}/accept` |
+| POST | `/api/v1/invitations/{token}:accept` |
 
 ## Agents
 

@@ -81,9 +81,9 @@ package for it.
 | Workspaces | `/api/v1/workspaces` | Create/list/get workspaces; change plan (`/{id}/plan`); members (`/{id}/members`); seats (`/{id}/seats`); org-scoped workspaces under `/api/v1/organizations/{id}/workspaces` |
 | Data connectors | `/api/v1/data-connectors`, `/api/v1/connections` | Create/list/get connectors; update status (`/{id}/status`); manage connection presets (`/connections`, `/connections/{id}`) |
 | Groups | `/api/v1/groups` | Create/list groups; add users (`/{id}/users`); external-group sync (`/groups/sync`, `/groups/external*`) |
-| Policies | `/api/v1/policies` | Create/list/update/delete ABAC policies; `src`/`dst` pattern rules |
+| Policies | `/api/v1/organizations/{org}/workspaces/{ws}/policies` | Create/list/get/update (`PATCH`)/delete a workspace's ABAC policies; `src`/`dst` pattern rules; test and explain decisions (`policies:test`, `policies:explain`) |
 | Users | `/api/v1/users` | Create/list/get/update users; list a user's workspaces |
-| Invitations | `/api/v1/invitations` | Create/list/get/delete invitations; accept via `/{token}/accept` |
+| Invitations | `/api/v1/invitations` | Create/list/get/delete invitations; accept via `/{token}:accept` |
 | Agents | `/api/v1/agents` | Create/list/get/update/delete agents; start/stop/reconcile |
 | Access levels | `/api/v1/access-levels`, `/api/v1/organizations/{id}/access-levels` | Per-user database and agent access (`allowed_databases`, `allowed_agents`) |
 | Roles | `/api/v1/orgs/{org_id}/roles`, `/api/v1/roles/{id}`, `/api/v1/service-principals`, `/api/v1/role-requests` | Custom org roles; role service principals; role requests and approve/deny |

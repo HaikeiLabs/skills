@@ -29,12 +29,13 @@ skills plugin and is loaded by your agent alongside the skills it routes to
   a connector", or "make the bot call tools safely" may not know which surface
   owns the answer.
 - Use the need-to-surface map below to choose, then load the named skill.
-  Invitations use the Kei API; check installed `kei help` for other available
-  CLI operations.
+  Pending invitations are listed and revoked with `kei invitations`; sending
+  and accepting them use the console or the Kei API. Check installed
+  `kei help` for other available CLI operations.
 - Use the installed CLI for the workspace, group, user, policy, connector,
-  service-principal, and agent-move operations it exposes (`kei workspaces`,
+  service-principal, agent, and invitation operations it exposes (`kei workspaces`,
   `kei groups`, `kei users`, `kei service-principals`, `kei policy`,
-  `kei connectors`, `kei agents move`). Use the Kei API for operations the
+  `kei connectors`, `kei agents`, `kei invitations`). Use the Kei API for operations the
   installed CLI does not expose.
 - When asked which supported CLI commands manage groups or policies, state
   the command names `kei groups` and `kei policy`; do not route all such
@@ -105,7 +106,7 @@ Need to operate Kei from a terminal?
 ├─ Run Open WebUI with Kei policies (openwebui-kei image, v4 tool manifest, boot tool sync, unlinked users) → kei-openwebui
 ├─ Existing installation misbehaving → kei-setup-doctor
 ├─ Operating Kei's own services (deploy/rollback oidc-bridge, migrations, signing keys, KeiIdentity* alerts) → kei-service-ops
-├─ Connector (list, create, get, reconnect, delete) → `kei connectors` subcommand (released in kei; v0.1.13 is current; fallback to Kei API)
+├─ Connector (list, create, get, reconnect, delete) → `kei connectors` subcommand (released in kei; v0.1.13 or later; fallback to Kei API)
 ├─ Add a remote MCP server, or review and approve its tools (`kei connectors create --template`, `kei connectors manifests` / `tools`) → kei-cli
 ├─ Manage harness policies (list, get, create, update, delete, import) or register a harness (add, sync, list, remove) → kei-harness-policy
 ├─ Encrypt audit args / manage audit encryption keys (kei audit keys create|list|disable, kei audit decrypt) → kei-audit-encryption
@@ -148,8 +149,8 @@ exist in the code today.
 | Look up exact syntax for `kei connectors` commands | kei CLI | Connector administration outside the end-to-end setup flow, or exact flags for the installed version | `kei-cli` |
 | Manage groups, policies, users, roles, access levels | Kei API | Administer RBAC/ABAC state that decides agent and user access | `kei-api` |
 | Add, rename, or migrate an HTTP endpoint | API conventions | Define a route the AIP-style resource-oriented way, spell a custom method, or fix the Endpoint conventions CI check | `kei-api-conventions` |
-| Invite users to an org or harness | Kei API | Send or accept invitations; add members to an org | `kei-api` |
-| Create an agent for a runtime, or mint runtime credentials | kei CLI (`kei bot init`, `kei bot credential`, `kei bot agents`) | The first `kei bot credential` creates the installation's agent; `kei bot agents add` attaches an existing one; `kei connect HARNESS` does it in one step. An agent that belongs to no runtime: console **Agents** or `kei-api` | `kei-cli` + `kei-runtime-setup` |
+| Invite users to an org or harness | Console or Kei API to send and accept; kei CLI to list and revoke | Send or accept invitations and add members to an org: `kei-api`. See or cancel pending ones: `kei invitations list`, `kei invitations revoke EMAIL`. Add an existing user to a workspace: `kei workspaces members add` | `kei-api` + `kei-cli` |
+| Create an agent for a runtime, or mint runtime credentials | kei CLI (`kei bot init`, `kei bot credential`, `kei bot agents`) | The first `kei bot credential` creates the installation's agent; `kei bot agents add` attaches an existing one; `kei connect HARNESS` does it in one step. An agent created before its runtime: `kei agents create`, then `kei bot init --agent AGENT_ID` | `kei-cli` + `kei-runtime-setup` |
 | Build a first agent with the open-source Agentware SDK (no Kei account yet) | agentware SDK first agent | Install the SDK, one typed tool, the agent loop, and a local allow/deny policy with audit; nothing Kei. When the user is ready for central Kei policy, move to the Kei path below | `agentware-first-agent` |
 | Enforce policy and audit on agent tool calls | agentware SDK | Wrap tool execution so every call is decided (allow/deny/filter), audited, and attributed to the invoking human | `agentware-sdk` |
 | Perform an action on behalf of an agent (send a message, query data, etc.) | agentware SDK + kei-agents + kei-proxy | The action needs a tool definition (kei-agents), runtime guardrails (agentware-sdk), and an authorized execution path (kei-proxy). Start with `agentware-sdk` for the guardrails wrapper | `agentware-sdk` |
@@ -164,9 +165,9 @@ exist in the code today.
 | Run or extend headless deterministic evals | Headless evaluation harnesses | Work with EvalSuite fixtures, ScriptedBackend, the assistant eval CLI, or the agentware eval suites in Python/Go/TypeScript | `kei-headless-evals` |
 | Run agent or skill evals in CI to catch regressions | GitHub Actions + `agentware-evals` or `scripts/run-evals.mjs` | Run an exported Playground suite or a repository's suites on every pull request and nightly, across a matrix of model profiles with a pass threshold; rerun on a skill or prompt change, a harness update or a model switch; GitHub-hosted or ephemeral self-hosted runners; Workers AI as the model | `kei-eval-ci` |
 | Wire an OpenAI-compatible LLM backend | OpenAI-compatible backends | Point a harness at an OpenAI-compatible endpoint (LLM_ENDPOINT/LLM_MODEL), work with agentware's per-family tool formatters and reasoning adapter, or wire agentware eval model backends | `kei-openai-backends` |
-| List, get, create, update, delete, or import harness command policies; register an agent-keyed harness and sync tool registrations | kei-harness-policy | Manage `shell:`/`skill:`/`path:` policies (ADR-029), import native harness config, render native config via `kei harness sync`, register agent-keyed harnesses (kinds claude_code|codex|opencode|custom|cursor) and sync tool metadata. Requires a released kei (v0.1.13 is current) for `kei policies` and `kei harness` subcommands | `kei-harness-policy` |
+| List, get, create, update, delete, or import harness command policies; register an agent-keyed harness and sync tool registrations | kei-harness-policy | Manage `shell:`/`skill:`/`path:` policies (ADR-029), import native harness config, render native config via `kei harness sync`, register agent-keyed harnesses (kinds claude_code|codex|opencode|custom|cursor) and sync tool metadata. Requires a released kei (v0.1.13 or later) for `kei policies` and `kei harness` subcommands | `kei-harness-policy` |
 | Encrypt audit tool-call arguments; create, list, disable, or rotate audit encryption keys; decrypt an audit record locally | kei-audit-encryption | Opt-in, customer-held age (X25519) encryption of audit args: `kei audit keys create\|list\|disable`, `kei audit decrypt`, the audit-encryption-keys AIP resource, the keyed `args_digest`, opt-in semantics, rotation, escrow (off by default). `kei audit` needs kei v0.1.9 or later | `kei-audit-encryption` |
-| Read or write data through a connector Kei checks (GitHub, Linear, Drive, or any connector in the workspace) | Provider connector skill | Discover which connectors the workspace has via `kei connectors list --workspace W` (released in kei; v0.1.13 is current; fallback `GET /api/v1/data-connectors`), then load `skills/<provider>-connector/`. The connector supplies the credential; the agent never reads or stores it | `<provider>-connector` (discovered at runtime) |
+| Read or write data through a connector Kei checks (GitHub, Linear, Drive, or any connector in the workspace) | Provider connector skill | Discover which connectors the workspace has via `kei connectors list --workspace W` (released in kei; v0.1.13 or later; fallback `GET /api/v1/data-connectors`), then load `skills/<provider>-connector/`. The connector supplies the credential; the agent never reads or stores it | `<provider>-connector` (discovered at runtime) |
 | Create a new connector skill from a template | Connector skill templates | Fork the connector-skill template to build a new data-source skill for a connector Kei checks following the Lexicon/Pragmatics/Semantics pattern | `templates/connector-skill` |
 
 The API/catalog kind custom means **SDK (Agentware)** only. It is not
@@ -179,20 +180,20 @@ command and version requirement.
 | Surface | Repo / package | Owns | Does not own |
 | --- | --- | --- | --- |
 | `kei-proxy` runtime | the `kei-connector-runtime` repository | Per-call `authorize`, credential release, `runtime bootstrap`/`heartbeat`, `collector`, `credential sync`, `model`, `serve` — what agents use at run time | Logins, installations, credential minting (admin CLI); agents and keys (console) |
-| `kei` CLI | the `kei-cli` repository | `kei setup`, runtime setup, login/logout/upgrade, `kei agents move`, and workspace/group/user/service-principal/directory-sync/skills commands plus other operations listed in installed help | Org creation; a standalone `kei agents create` (a runtime's agent comes from `kei bot credential`); invitations; standalone group move; `bot install`/`deploy`/`destroy`/`list` (none exist) |
+| `kei` CLI | the `kei-cli` repository | `kei setup`, runtime setup, login/logout/upgrade, and agent/workspace/group/user/invitation (list and revoke)/service-principal/directory-sync/skills commands plus other operations listed in installed help | Org creation; sending or accepting invitations; standalone group move; `bot install`/`deploy`/`destroy` (none exist) |
 | Kei API | `cmd/abac-engine` | Organizations, workspaces, data connectors, groups, policies, users, invitations, agents, access levels, roles, consents, audit — all of org management | CLI-shaped org management |
 | agentware SDK | `pedro-agentware` (`go/`, `python/`, `typescript/`) | Policy/audit middleware, delegation, harness contract, kei auth/proxy modules | Connector execution, credential resolution, control-plane data |
 | kei-agents | `kei-agents` (`src/agents/`) | Agent tool definitions, schemas, permissions, connector read schemas for connectors Kei checks | Provider clients, credential resolution, writes as connector capabilities |
 | setup doctor (workflow, not a command) | the `kei-cli` binary + the customer's environment | Read-only diagnosis of an installation: control-plane target, runtime health, credential destination, handoff | Any `kei setup doctor` subcommand — none exists; provisioning decisions, org management, remediation without consent |
 | service operations (operator's view) | each service's own repo (chart + `deploy.yaml`, migrations, scripts) + the Kei cluster | Deploy (merge = deploy, ADR-031), rollback (helm/kubectl, catalog `credentialRelease.authMode`), goose migrations (relay pod + port-forward to private RDS), signing keys (dry-run only for agents), KMS re-encryption, `X-KEI-API-Key` east-west auth (ADR-009), `KeiIdentity*` alert response | Tenant-facing work (customer runtimes, credentials, installations — that is `kei-runtime-setup`/`kei-credential-rotation`/`kei-setup-doctor`); applying terraform or mutating prod (human-only); printing secrets |
-| harness command policy | the `kei-cli` repository (`kei policies`, `kei harness` subcommands — released; v0.1.13 is current) | Harness command policies (`shell:`/`skill:`/`path:` dst), native config import and render (via `kei harness sync`), agent-keyed harness registration and tool sync | Tool-call policy (kei-proxy ABAC); org-level ABAC policy management (Kei API); report-only hook implementation (follow-up) |
+| harness command policy | the `kei-cli` repository (`kei policies`, `kei harness` subcommands — released; v0.1.13 or later) | Harness command policies (`shell:`/`skill:`/`path:` dst), native config import and render (via `kei harness sync`), agent-keyed harness registration and tool sync | Tool-call policy (kei-proxy ABAC); org-level ABAC policy management (Kei API); report-only hook implementation (follow-up) |
 | audit-args encryption | the `kei-cli` repository (`kei audit` subcommands — kei v0.1.9 and later) + the catalog `audit-encryption-keys` resource | Opt-in customer-held age (X25519) encryption of audit tool-call arguments: local identity generation, public-key registration, local decrypt, rotation (add-new-then-disable-old), escrow setting (off by default) | Kei-side decryption (removed; no Kei path reads args by default); the keyed `args_digest` (Kei-held, never customer-facing); runtime credential rotation (`kei-credential-rotation`) |
 | ingress security | a customer assistant's ingress service | Fail-closed ingress: master switches, auth gates, SSO exchange, governor, pseudonymous audit, enrollment, idempotency, eager fail-stop startup | Generic tool-call middleware (that is `agentware-sdk`) |
 | Teams / Bot Framework | customer assistant ingress (`src/teams/`) | Activity parsing, Connector auth, SSO/OAuthCard, mention/audience gate, reply routing, outbound sends, manifest | The invite-only MS Teams library (`@microsoft/teams.apps`-auth) — not a public dependency |
 | tool adapters / governor | customer assistant ingress (tool lanes, governor) + agentware TS SDK tool formats | Tool lane stacks, governor proposals and stdio protocol, registry | LLM-driven dynamic tool selection; free-form endpoint selection |
 | headless evals | customer assistant ingress (`src/eval/`) + agentware (`python/src/evals`, `go/evals`, `typescript/src/evals`) | Offline deterministic eval harnesses, golden fixtures, ScriptedBackend, eval CLI | The `agentware` eval backend seam (intentionally unwired) |
 | OpenAI-compatible backends | agentware (`toolformat/`, reasoning adapter, evals) + your harness's model config | LLM endpoint wiring, per-family tool formats and reasoning fields, eval model backends | Non-OpenAI-compatible endpoints; a zero-LLM ingress service |
-| Provider connector skills | `skills/<provider>-connector/` | Reads and writes through a provider's API that Kei checks, under Kei policies; entity hierarchy and ADR-028 resource types are provider-specific; discover which connectors the workspace has via `kei connectors list --workspace W` (released in kei; v0.1.13 is current; fallback `GET /api/v1/data-connectors`). The connector supplies the credential; the agent never reads or stores it | Credential management (Kei supplies the credential); provider-specific SDKs; the list of providers is not enumerable via CLI — pending ticket |
+| Provider connector skills | `skills/<provider>-connector/` | Reads and writes through a provider's API that Kei checks, under Kei policies; entity hierarchy and ADR-028 resource types are provider-specific; discover which connectors the workspace has via `kei connectors list --workspace W` (released in kei; v0.1.13 or later; fallback `GET /api/v1/data-connectors`). The connector supplies the credential; the agent never reads or stores it | Credential management (Kei supplies the credential); provider-specific SDKs; the list of providers is not enumerable via CLI — pending ticket |
 | Connector skill templates | `templates/connector-skill/` + `templates/connector-plugin/` | Forkable template for building new connector skills for connectors Kei checks with Lexicon/Pragmatics/Semantics sections, evals, and plugin manifests | The template itself; use the example skills as concrete references |
 
 ## Worked routing examples
@@ -260,7 +261,10 @@ command and version requirement.
 - **"What tools can my assistant expose for GitHub, and what permissions gate them?"**
   → kei-agents. `github_read`/`github_write` tool definitions, read
   schemas for connectors Kei checks, `render_tools`. Load `kei-agents`.
-- **"Invite a user to an org."** → Kei API (`POST /api/v1/invitations`). No CLI.
+- **"Invite a user to an org."** → Kei API
+  (`POST /api/v1/invitations`) or the console; the CLI does not send
+  invitations. It does list and revoke them: `kei invitations list`,
+  `kei invitations revoke EMAIL`.
 - **"What does the Kei API expose?"** → `kei-api`, whose `references/routes.md`
   is the full enumerated route table. Always inspect the installed CLI help and
   actual API routes before running a command or calling an endpoint — the code
@@ -309,7 +313,7 @@ command and version requirement.
   can use pydantic-ai `OpenAIChatModel` with the `/v1` contract. No vendor SDK needed.
 - **"Read data from a connector Kei checks."** First discover which connectors
   are configured in this workspace. Try `kei connectors list --workspace W`
-  (released in kei; v0.1.13 is current; fallback
+  (released in kei; v0.1.13 or later; fallback
   `GET /api/v1/data-connectors`). Once you know the provider (e.g. `github`,
   `linear`, `googledrive`), load `skills/<provider>-connector/` (e.g.
   `skills/github-connector/` or `skills/linear-connector/`). Each connector skill documents its CLI, API, and
@@ -347,7 +351,7 @@ command and version requirement.
   the existing `permissions.allow` into Kei policies. Desktop harnesses like
   Claude Code are auto-discovered — no `kei harness add` needed. Just run
   `kei harness sync --harness claude_code` to re-render native config
-  from the policy bundle. Released in kei (v0.1.13 is current).
+  from the policy bundle. Released in kei (v0.1.13 or later).
 - **"Make sure only we can read the arguments our agents pass to tools in the
   audit trail."** → `kei-audit-encryption`. Opt-in, customer-held age
   encryption: `kei audit keys create` generates the identity locally
@@ -362,24 +366,24 @@ command and version requirement.
 
 - **CLI operations and workspace scope.** The CLI exposes workspaces, groups
   (including service-principal membership), users, policies, connectors,
-  service principals, directory sync, skills installation, and `kei agents
-  move`; consult installed `kei help` and `kei-cli` for exact forms. Users span
+  service principals, directory sync, skills installation, agents, and pending
+  invitations (`list` and `revoke`); consult installed `kei help` and `kei-cli` for exact forms. Users span
   workspaces through workspace membership. Service principals are org-scoped
   and appear in a workspace only through group memberships and service-principal
   bindings. Groups, agents, and policies each belong to exactly one workspace.
   Agent moves use `kei agents move` with a dry run first. There is no standalone
-  group move or console move UI, by design for now. Invitations and operations
-  not exposed by the CLI route to `kei-api`.
+  group move or console move UI, by design for now. Sending or accepting an
+  invitation, and operations not exposed by the CLI, route to `kei-api`.
 - **The `kei` CLI is the standalone `kei-cli` repository.** That is where
   `setup`, `runtime bootstrap`, `login`/`logout`, `upgrade`, `bot`
   subcommands, and `connectors` subcommands are implemented. Do not look for them
   under `kei/cmd/kei`, which does not implement this command surface. When a
   skill names a CLI command, verify it against the installed `kei help` (the
   `PrintUsage` usage string in `kei-cli`'s `internal/app/app.go`). The
-  `connectors` subcommand is released (v0.1.13 is current); if the installed
+  `connectors` subcommand is released (v0.1.13 or later); if the installed
   version predates it, upgrade or fall back to the Kei API.
 - **`kei policies`, `kei harness` and `kei model-profiles` are released.**
-  v0.1.13 is current. If the installed version predates them (check `kei
+  If the installed version predates them (check `kei
   help`), upgrade, or route the work to the web console or the Kei API. Model
   profiles need v0.1.13 or later: earlier versions call retired routes.
 - **`kei audit` needs kei v0.1.9 or later.** The audit-args encryption
@@ -391,9 +395,10 @@ command and version requirement.
   the arguments by default.
 - **`kei setup doctor` is not a command.** `kei-setup-doctor` is a skill that
   drives real commands; never present it, or any `doctor` subcommand, as CLI
-  syntax. Likewise there is no `kei bot install`, `deploy`, `destroy`, or
-  `list` — the implemented `bot` subcommands are `init`, `agents`, `status`,
-  `delete`, `credential`, and `bind`.
+  syntax. Likewise there is no `kei bot install`, `deploy`, or
+  `destroy`; the implemented `bot` subcommands include `list`, `init`,
+  `agents`, `status`, `update`, `credential`, `bind`, `disable`, `revoke`, and
+  `delete` (see `kei bot --help`).
 - **The CLI is admin-only and org-bound.** Only a member whose role is `owner`
   or `admin` in the target org can complete `kei login`. A non-admin can start
   the device flow, but approval is refused with 403. See the `kei-cli` skill
@@ -432,9 +437,9 @@ against the relevant product repo (see each skill's `## Validation commands`).
   the code. The `kei-cli` usage string, the ABAC route table, the agentware
   docs/README, and the `kei-agents` package are the source of truth; if a skill
   names something missing from them, the code wins.
-- **Do not** route organization management to the CLI — it has no such commands.
-  Connector management is the exception (`kei connectors` on kei-cli main,
-  unreleased as of 2026-10-01).
+- **Do not** route organization creation or org membership to the CLI; it has no
+  such commands. Workspaces, groups, users, policies, connectors, agents, and
+  pending invitations do have CLI commands.
 - **Do not** conflate the CLI bearer and harness bearer auth schemes; they are
   both `Authorization: Bearer` on the wire but resolve to different subjects and
   must be used on the endpoints that accept them.
