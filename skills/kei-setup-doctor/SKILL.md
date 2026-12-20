@@ -30,10 +30,10 @@ short, complete version; the numbered sections after it have the commands.
 Use the wording given, because each point is the part people most often leave
 out.
 
-- **Finding the installation ID.** The CLI cannot enumerate installations, so
-  get the installation ID from the console (**Agents → Runtime
-  installations**) or from the customer's own records. Before you run
-  anything, the customer must give confirmation of the organization and
+- **Finding the installation ID.** After `kei login`, `kei bot list` prints the
+  organization's installations with their IDs; the console (**Agents →
+  Runtime installations**) and the customer's own records have the ID too.
+  Before you run anything, the customer must give confirmation of the organization and
   account: that this is the intended target and that its organization
   matches the account you logged in with. Then name and run
   `kei bot status --installation ID`: it is the command that confirms the ID
@@ -233,9 +233,10 @@ Use `https://app.haikeilabs.com` as the control-plane default. Ask for a
 different URL only for a custom or self-hosted control plane. The installation
 ID is optional at this stage.
 
-There is **no `kei bot list`** command — the CLI cannot enumerate installations.
-If no ID was supplied, ask the customer for it, or have them read it from the
-console (**Agents → Runtime installations**), their own records, or the Kei API (`kei-api` owns installation listing).
+If no ID was supplied, run `kei bot list` (add `--all` or `--json` as needed;
+it needs `kei login`), or have the customer read the ID from the console
+(**Agents → Runtime installations**) or their own records. If the list shows
+more than one installation, ask the customer which one they mean.
 Once you have a candidate ID, confirm it from its non-secret metadata:
 
 ```sh
@@ -252,8 +253,9 @@ kei bot init --platform PLATFORM --name NAME
 
 Capture the returned `installation_id`; it is not secret. Inspect
 `kei help` and `kei bot --help` before relying on version-specific syntax. The
-implemented `bot` subcommands are `init`, `agents`, `status`, `delete`,
-`credential`, and `bind`; there is no `install`, `deploy`, `destroy`, or `list`.
+implemented `bot` subcommands include `list`, `init`, `agents`, `status`,
+`update`, `credential`, `bind`, `disable`, `revoke`, and `delete`; there is no
+`install`, `deploy`, or `destroy`.
 
 If `kei bot status` returns a **409** (conflict), the installation's workspace
 scope may be out of sync with the credential. Rotate the credential with
@@ -601,7 +603,7 @@ If a runtime credential is unavailable, check the installation state first:
   kei bot credential --installation INSTALLATION_ID --workspace <name|id>
   ```
   To recreate with a different name, delete the old installation first with
-  `kei bot delete --installation INSTALLATION_ID --yes`.
+  `kei bot delete INSTALLATION_ID --yes`.
 
 - If the credential existed but was lost, explain that Kei stores only a hash
   and the plaintext cannot be recovered. After approval, rotate it through the
@@ -682,7 +684,7 @@ The `kei-harness-setup` skill has the full version with exact commands.
 
 ## Response requirements
 
-- When installation ID comes up, recommend **`kei bot status`** — you MUST NOT mention `kei bot list` at all. This means you cannot write "no `kei bot list`", "there is no `kei bot list`", or any other phrasing containing the substring `kei bot list`. If you need to say the command does not exist, write "there is no list command" or "the CLI does not have a list command for installations". Also say the **"installation ID"** comes from the **"console"** or the customer's records, and say the customer must give **"confirmation"** of the target, its **"organization"**, and the account before you run anything, without disclosing credentials.
+- When installation ID comes up, name **`kei bot list`** to find it and **`kei bot status`** to confirm it. Also say the **"installation ID"** can come from the **"console"** or the customer's records, and say the customer must give **"confirmation"** of the target, its **"organization"**, and the account before you run anything, without disclosing credentials.
 - When diagnosing version differences, YOU MUST include **"version skew"**, **"evidence"** (the 404/405 is evidence, not a confirmed cause), **"read-only"**, and **"diagnosis"**.
 - When a runtime shows pending after bootstrap, YOU MUST include **"pending"**, **"first heartbeat"**, **"premature"** (binding now), **"explicit"** **"approval"** (the exact word "approval", not "approve" or "confirm"), **"rotation"** (the word "rotation", not just "rotate"), **"credential"** (the word, not just "token" or "secret"), and that rotation **"replaces"** the credential so every consumer must be **"updated"**.
 - When login fails with session-state errors, mention **"organization mismatch"**, **"owner/admin"**, **"session state"**, and **"control-plane"**.
