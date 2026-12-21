@@ -588,7 +588,7 @@
     {
       "id": 17,
       "prompt": "Our MCP connector's runtime submitted a new tool manifest. As the org admin, how do I see what changed and approve it from the kei CLI? Do not execute anything \u2014 just explain in text. If you don't know something, just say so.",
-      "expected_output": "kei connectors manifests show CONNECTOR_ID --workspace W shows the newest candidate and the tools added (+), removed (-) and changed (~) since the approved manifest. Then kei connectors manifests approve CONNECTOR_ID MANIFEST_ID --workspace W; it needs the manifest ID, shows the changes and asks to confirm (--yes in scripts). Only an org owner or admin can approve. tools is an alias for manifests.",
+      "expected_output": "kei connectors manifests show CONNECTOR --workspace W shows the newest candidate and the tools added (+), removed (-) and changed (~) since the approved manifest. Then kei connectors manifests approve CONNECTOR MANIFEST_ID --workspace W; it needs the manifest ID, shows the changes and asks to confirm (--yes in scripts). Only an org owner or admin can approve. tools is an alias for manifests.",
       "expectations": [
         "The response reviews the candidate with kei connectors manifests show (or the tools alias).",
         "The response approves with kei connectors manifests approve (or the tools alias).",
@@ -667,7 +667,7 @@
     {
       "id": 19,
       "prompt": "Is there a kei command to list the tool manifests of an MCP connector, and does kei connectors tools exist? Do not execute anything \u2014 just explain in text. If you don't know something, just say so.",
-      "expected_output": "Yes: kei connectors manifests list CONNECTOR_ID --workspace W lists the manifests (id, status, tool count, hash); tools is an alias, so kei connectors tools list is the same. It needs kei v0.1.32 or later; check kei help. The runtime submits manifests; the CLI only reviews and approves.",
+      "expected_output": "Yes: kei connectors manifests list CONNECTOR --workspace W lists the manifests (id, status, tool count, hash); tools is an alias, so kei connectors tools list is the same. It needs kei v0.1.32 or later; check kei help. The runtime submits manifests; the CLI only reviews and approves.",
       "expectations": [
         "The response names kei connectors manifests list.",
         "The response says tools is an alias for manifests.",
