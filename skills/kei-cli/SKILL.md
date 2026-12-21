@@ -452,7 +452,11 @@ policies each belong to exactly one workspace.
 - **Names or IDs, with exceptions.** Workspaces (`--workspace` and the
   `kei workspaces` arguments), agents in `kei agents` and
   `kei groups members … --agent`, groups, and policies accept a name or an ID.
-  A name must match exactly; if two agents share a name, use the ID. These
+  So does every `kei connectors` command that takes a connector (kei after
+  0.11.1): its name, display name or slug within `--workspace`.
+  A name must match exactly; if two agents share a name, use the ID. When two
+  connectors share a name, the command stops, lists their IDs, and changes
+  nothing; pass one of the IDs. These
   need a UUID: every `--installation`, and `--agent` on `kei bot`,
   `kei harness add`, `kei connector-bindings`, `kei model-profiles`, and
   `kei service-principals bind`. Get the agent UUID from `kei agents list` and
@@ -519,11 +523,12 @@ policies each belong to exactly one workspace.
 | Delete a policy | `kei policy delete ID --workspace WS` | yes |
 | List data connectors | `kei connectors list [--workspace WS] [--json]` | yes |
 | Create a data connector | `kei connectors create --provider P --name NAME [--account-model M] [--set k=v] [--credential-ref R] [--capabilities a,b] [--workspace WS]` | yes |
-| Connect your own per-user OAuth connector (v0.1.34+) | `kei connectors connect <id\|name> --workspace WORKSPACE [--no-browser]` | yes |
-| Get / reconnect / delete a connector | `kei connectors get ID [--json]` / `kei connectors reconnect ID [--no-browser] [--keep-secret]` (v0.1.34+: on per-user connectors, points to `kei connectors connect`) / `kei connectors delete ID --yes` | yes |
+| Connect your own per-user OAuth connector (v0.1.34+) | `kei connectors connect CONNECTOR --workspace WORKSPACE [--no-browser]` | yes |
+| Get / reconnect / delete a connector | `kei connectors get CONNECTOR [--json]` / `kei connectors reconnect CONNECTOR [--no-browser] [--keep-secret]` (v0.1.34+: on per-user connectors, points to `kei connectors connect`) / `kei connectors delete CONNECTOR --yes` | yes |
+| Enable / disable a connector (org owner or admin; kei after 0.11.1, check `kei help`) | `kei connectors enable CONNECTOR --workspace WS` / `kei connectors disable CONNECTOR --workspace WS [--yes]` | yes |
 | Add a remote MCP server (v0.1.32+) | `kei connectors create --template TEMPLATE_ID --label LABEL [--kind mcp] [--slug S] [--mcp-url URL] [--expected-issuer URL] [--workspace WS]` | yes |
-| Review an MCP connector's tool manifests (v0.1.32+; alias `tools`) | `kei connectors manifests list\|show CONNECTOR_ID [MANIFEST_ID] [--workspace WS] [--json]` | yes |
-| Approve a tool manifest (org admin, v0.1.32+) | `kei connectors manifests approve CONNECTOR_ID MANIFEST_ID [--workspace WS] [--yes]` | yes |
+| Review an MCP connector's tool manifests (v0.1.32+; alias `tools`) | `kei connectors manifests list\|show CONNECTOR [MANIFEST_ID] [--workspace WS] [--json]` | yes |
+| Approve a tool manifest (org admin, v0.1.32+) | `kei connectors manifests approve CONNECTOR MANIFEST_ID [--workspace WS] [--yes]` | yes |
 | Register a custom/SDK harness | `kei harness add --kind custom [--installation ID] [--agent ID]` | yes |
 | Sync tool registrations | `kei harness sync [--harness KIND] [--manifest PATH] [--dry-run]` | yes |
 | List registered harnesses | `kei harness list --installation ID [--json]` | yes |
@@ -596,13 +601,32 @@ in [references/mcp-connectors.md](references/mcp-connectors.md).
   that risk is acceptable.
 - **Tools come only from the approved manifest.** The runtime submits each
   manifest it observes as a candidate. Review it with
-  `kei connectors manifests show CONNECTOR_ID` (newest candidate, with tools
+  `kei connectors manifests show CONNECTOR` (newest candidate, with tools
   added `+`, removed `-` and changed `~`). An org owner or admin approves it
-  with `kei connectors manifests approve CONNECTOR_ID MANIFEST_ID`. That needs
+  with `kei connectors manifests approve CONNECTOR MANIFEST_ID`. That needs
   the manifest ID, shows the changes, and asks before approving (`--yes` in
   scripts). `tools` is an alias for `manifests`.
 - `kei connectors get` shows an mcp connector's slug, MCP URL, issuer and
   manifest status; `kei connectors list --manifests` adds a status column.
+
+## Enabling and disabling a connector
+
+These need a kei release after 0.11.1; check `kei help` for `enable` and
+`disable` under `kei connectors`.
+
+```sh
+kei connectors disable CONNECTOR --workspace WS [--yes]   # suspend it: every call through it is denied
+kei connectors enable CONNECTOR --workspace WS            # make it active again
+```
+
+- Both change only the connector's status, with PATCH and an update mask
+  (`update_mask=status`): `disable` sets `suspended`, `enable` sets `active`.
+  Nothing else about the connector changes, and it is not deleted.
+- Only an org owner or admin can change a connector's status; other callers
+  get a 403.
+- `disable` asks for confirmation; pass `--yes` in scripts.
+- `CONNECTOR` is the connector's ID or its name within `--workspace`. To
+  remove a connector for good, use `kei connectors delete`.
 
 ## Connecting your own per-user OAuth connector (v0.1.34+)
 
@@ -611,7 +635,7 @@ in [references/mcp-connectors.md](references/mcp-connectors.md).
 the running user only; connecting another user's account is denied.
 
 ```sh
-kei connectors connect <id|name> --workspace WORKSPACE [--no-browser]
+kei connectors connect CONNECTOR --workspace WORKSPACE [--no-browser]   # CONNECTOR: name or ID
 ```
 
 - Opens the browser to the OAuth authorization page, or prints the URL with

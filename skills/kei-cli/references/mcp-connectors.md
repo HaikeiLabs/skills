@@ -53,8 +53,11 @@ kei connectors create --workspace Main --kind mcp --template custom_mcp \
 
 ```sh
 kei connectors list --workspace WS [--manifests]   # SLUG, KIND, MCP URL; --manifests adds MANIFEST status
-kei connectors get CONNECTOR_ID --workspace WS     # Label, Slug, Kind, MCP URL, Issuer, Manifest
+kei connectors get CONNECTOR --workspace WS     # Label, Slug, Kind, MCP URL, Issuer, Manifest
 ```
+
+`CONNECTOR` is the connector's ID or, from kei releases after 0.11.1, its
+name, display name or slug within `--workspace`.
 
 `get` of an mcp connector prints a `Manifest:` line, for example
 `approved (12 tools); candidate <id> pending review`.
@@ -64,9 +67,9 @@ kei connectors get CONNECTOR_ID --workspace WS     # Label, Slug, Kind, MCP URL,
 `tools` is an alias for `manifests`.
 
 ```sh
-kei connectors manifests list CONNECTOR_ID --workspace WS
-kei connectors manifests show CONNECTOR_ID [MANIFEST_ID] --workspace WS [--json]
-kei connectors manifests approve CONNECTOR_ID MANIFEST_ID --workspace WS [--yes]
+kei connectors manifests list CONNECTOR --workspace WS
+kei connectors manifests show CONNECTOR [MANIFEST_ID] --workspace WS [--json]
+kei connectors manifests approve CONNECTOR MANIFEST_ID --workspace WS [--yes]
 ```
 
 - `show` without a manifest ID shows the newest candidate awaiting review, and
