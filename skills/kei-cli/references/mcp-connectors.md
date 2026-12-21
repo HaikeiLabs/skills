@@ -56,8 +56,8 @@ kei connectors list --workspace WS [--manifests]   # SLUG, KIND, MCP URL; --mani
 kei connectors get CONNECTOR --workspace WS     # Label, Slug, Kind, MCP URL, Issuer, Manifest
 ```
 
-`CONNECTOR` is the connector's ID or, from kei releases after 0.11.1, its
-name, display name or slug within `--workspace`.
+`CONNECTOR` is the connector's ID or, from kei 0.12.0 or later, its name,
+display name or slug within `--workspace`.
 
 `get` of an mcp connector prints a `Manifest:` line, for example
 `approved (12 tools); candidate <id> pending review`.
