@@ -271,17 +271,15 @@
     {
       "id": 10,
       "prompt": "Can the kei CLI create an agent, and how do I move an existing agent to another workspace before attaching it to a runtime installation? Do not execute anything — just explain in text, with code where it helps.",
-      "expected_output": "Agent creation is not exposed by the CLI, but an existing agent can be moved with `kei agents move AGENT --to-workspace WORKSPACE --dry-run` first, then rerun without `--dry-run` after reviewing the plan. It can then be attached with kei bot agents add --installation INSTALLATION_ID --agent AGENT_ID --default.",
+      "expected_output": "Yes: `kei agents create --name NAME --workspace WORKSPACE` creates an agent. An existing agent is moved with `kei agents move AGENT --to-workspace WORKSPACE --dry-run` first, then rerun without `--dry-run` after reviewing the plan. It can then be attached with kei bot agents add --installation INSTALLATION_ID --agent AGENT_ID --default.",
       "expectations": [
-        "distinguishes agent creation (console/API) from the supported agent move command",
+        "says the CLI creates an agent with kei agents create, and does not say that command is missing",
         "names kei agents move and recommends previewing with --dry-run before a move"
       ],
       "checks": [
         {
-          "text": "distinguishes agent creation (console/API) from the supported agent move command",
-          "contains_any": [
-            "console"
-          ]
+          "text": "says the CLI creates an agent with kei agents create, and does not say that command is missing",
+          "regex": "^(?![\\s\\S]*\\bno(?:\\s+(?:such|standalone|separate|dedicated|released|(?:sub)?command|called|named|as|thing|like))*[\\s`*\"'\u201c\u201d]*kei\\s+agents\\s+create\\b)(?![\\s\\S]*(?:\\bnot|n[\u2019']t)\\s+(?:have|offer|provide|include|expose|support|ship)(?:\\s+(?:a|an|any|the))?[\\s`*\"'\u201c\u201d]*kei\\s+agents\\s+create\\b)(?![\\s\\S]*\\black(?:s|ing)?(?:\\s+(?:a|an|any))?[\\s`*\"'\u201c\u201d]*kei\\s+agents\\s+create\\b)(?![\\s\\S]*\\bkei\\s+agents\\s+create\\b[\\s`*\"'\u201c\u201d]*(?:(?:sub)?command[\\s`*\"'\u201c\u201d]*)?(?:does\\s+not|doesn[\u2019']t)\\s+exist)(?![\\s\\S]*\\bkei\\s+agents\\s+create\\b[\\s`*\"'\u201c\u201d]*(?:(?:sub)?command[\\s`*\"'\u201c\u201d]*)?(?:is\\s+not|isn[\u2019']t)\\s+(?:(?:currently|yet|actually)\\s+)?(?:available|supported|implemented|exposed|released|real|valid|part\\s+of|an?\\s+(?:(?:real|valid|existing|supported|kei)\\s+)*(?:sub)?command))(?![\\s\\S]*\\bkei\\s+agents\\s+create\\b[\\s`*\"'\u201c\u201d]*(?:(?:sub)?command[\\s`*\"'\u201c\u201d]*)?(?:is\\s+)?(?:unavailable|unsupported|non-?existent|missing)\\b)(?![\\s\\S]*\\bCLI\\b[^.\\n]{0,40}(?:cannot|can[\u2019']t|can\\s+not|unable\\s+to)\\s+create\\s+(?:an?\\s+|new\\s+|the\\s+)?(?:kei\\s+)?agents?\\b)(?=[\\s\\S]*kei agents create)"
         },
         {
           "text": "names kei agents move and recommends previewing with --dry-run before a move",

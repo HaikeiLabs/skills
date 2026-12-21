@@ -185,7 +185,7 @@ invisible to audit). Two kinds:
 
 | Policy | Covers | Managed with |
 | --- | --- | --- |
-| **Tool-call (ABAC)** | Which subject/group may call which tool or connector capability | Console **Policies**, or `/api/v1/policies` (`kei-api`); group membership with `kei groups members add GROUP USER --workspace WS` |
+| **Tool-call (ABAC)** | Which subject/group may call which tool or connector capability | Console **Policies**, `kei policy`, or `/api/v1/organizations/{org}/workspaces/{ws}/policies` (`kei-api`); group membership with `kei groups members add GROUP USER --workspace WS` |
 | **Harness command** | What a coding harness may run (`shell:`, `skill:`, `path:` destinations) | `kei policy create`, `kei policies import|update` (deprecated alias), rendered by `kei harness sync` |
 
 ```sh
@@ -241,8 +241,9 @@ kei connectors list --workspace WS
 - Never put `KEI_RUNTIME_TOKEN` in argv, a repo file, a log, or the audit
   trail. Never log or share an enrollment or connect URL.
 - No public `kei-proxy` image or registry exists; do not invent one.
-- Agent creation and organization creation are not CLI operations; existing
-  agents can be moved with `kei agents move`. Use the supported `kei policy`
+- Organization creation is not a CLI operation. Agents are created with
+  `kei agents create` (or with the installation's first credential) and moved
+  with `kei agents move`. Use the supported `kei policy`
   commands for ABAC policies; consult `kei help` for the installed surface.
 - Rotating the runtime credential breaks the running runtime at once; plan the
   restart (`kei-credential-rotation`).

@@ -430,13 +430,16 @@ policies each belong to exactly one workspace.
 
 - **Nothing outside the usage string exists.** Check installed `kei help` and
   command-specific help before naming a command or flag. Current help includes
-  `kei agents move` (not general agent CRUD), `kei users`, `kei groups`,
-  `kei workspaces create`, `kei directory-sync`, and `kei skills add`, along
+  `kei agents` (`list`, `create`, `get`, `update`, `move`, `delete`),
+  `kei invitations` (`list` and `revoke` only), `kei users`, `kei groups`,
+  `kei workspaces` (with `members list` and `members add`),
+  `kei directory-sync`, and `kei skills add`, along
   with the other listed resource commands. There is no `kei org` command, no
-  standalone `kei agents create` or agent update, no group update command,
-  and no `kei setup doctor`; org creation and operations not exposed by the
-  CLI use `kei-api` or the console. An agent for a runtime is created by the
-  CLI when the installation's credential is issued (see
+  command that sends or accepts an invitation, no workspace delete or
+  workspace member remove, and no `kei setup doctor`; org creation and
+  operations not exposed by the
+  CLI use `kei-api` or the console. An agent for a runtime is also created by
+  the CLI when the installation's credential is issued (see
   [Agents on a runtime installation](#agents-on-a-runtime-installation)). Do
   not claim agents, groups, or users have no CLI support.
 - **Credentials never touch the terminal.** `kei connectors connect` never
@@ -446,10 +449,17 @@ policies each belong to exactly one workspace.
   accepts shell-history exposure.
 - **The CLI does not provision infrastructure.** The customer owns hosting and
   secrets; the CLI registers and inspects control-plane metadata.
-- **Every ID is a UUID.** `--installation` and `--agent` are validated as UUIDs
-  before any request is made.
+- **Names or IDs, with exceptions.** Workspaces (`--workspace` and the
+  `kei workspaces` arguments), agents in `kei agents` and
+  `kei groups members … --agent`, groups, and policies accept a name or an ID.
+  A name must match exactly; if two agents share a name, use the ID. These
+  need a UUID: every `--installation`, and `--agent` on `kei bot`,
+  `kei harness add`, `kei connector-bindings`, `kei model-profiles`, and
+  `kei service-principals bind`. Get the agent UUID from `kei agents list` and
+  the installation UUID from `kei bot list`. An installation ID is not an
+  agent ID.
 - **Before a resource command, verify three things:** the exact name in
-  `kei help` (`kei policies`, plural), the installed version (`kei --version`),
+  `kei help` (`kei policy`, singular), the installed version (`kei --version`),
   and the contract (opaque page tokens for `list`, PATCH with an update mask
   for `update`). Login is a precondition, not one of the three. See
   *When resource commands arrive* below.
@@ -483,9 +493,14 @@ policies each belong to exactly one workspace.
 | Show commands for this version | `kei help` | no |
 | Log in / out | `kei login [--no-browser]` / `kei logout` | — |
 | List / create workspaces | `kei workspaces list [--json]` / `kei workspaces create --name NAME [--json] [--yes]` | yes |
+| Show / rename / select a workspace | `kei workspaces get WS [--json]` / `kei workspaces update WS --name NAME` / `kei workspaces use WS` / `kei workspaces current` | yes |
+| Workspace members | `kei workspaces members list WS` / `kei workspaces members add WS USER [--role member\|admin] [--yes]` (USER is an email or ID; on an existing member, `--role` changes the role) | yes |
+| List / create agents | `kei agents list [--workspace WS] [--json]` / `kei agents create --name NAME [--description TEXT] [--workspace WS] [--yes] [--json]` (creates the agent with its own principal) | yes |
+| Show / update / delete an agent | `kei agents get AGENT` / `kei agents update AGENT [--name NAME] [--description TEXT]` / `kei agents delete AGENT [--yes]` | yes |
+| Invitations | `kei invitations list [--json]` / `kei invitations revoke EMAIL\|INVITATION_ID [--yes]`; sending and accepting use the console or `kei-api` | yes |
 | Move an agent | `kei agents move AGENT --to-workspace WS [--group NAME=move\|copy\|leave]… [--installation ID=move_all\|detach]… [--model-profile drop] [--dry-run] [--yes] [--json]` | yes |
 | Users | `kei users list\|get\|create\|update\|resolve`; `kei users identities list USER`; `kei users remote-identities list USER` | yes |
-| Groups and members | `kei groups list\|create\|delete`; `kei groups members list\|add\|remove`; add/remove accepts `--service-principal NAME` and `--workspace WS` | yes |
+| Groups and members | `kei groups list\|create\|update\|delete`; `kei groups children list\|add\|remove`; `kei groups members list\|add\|remove`; members add/remove accepts `--agent NAME_OR_ID` or `--service-principal NAME_OR_UUID` instead of a user, and `--workspace WS` | yes |
 | Service principals | `kei service-principals list\|get\|create\|update\|delete\|bind\|unbind`; `kei service-principals bindings list --workspace WS` | yes |
 | List runtime installations | `kei bot list [--json] [--all]` (v0.1.33+: shows VERSION column; flags `(below minimum)` when the installation's runtime version is below the org minimum; display-only, does not block the runtime) | yes |
 | Create a runtime installation | `kei bot init --platform cli\|teams\|discord\|slack\|whatsapp\|openwebui --name NAME [--agent ID] [--workspace WS]` | yes |
@@ -494,7 +509,7 @@ policies each belong to exactly one workspace.
 | Inspect an installation | `kei bot status --installation ID` | yes |
 | Activate after first heartbeat | `kei bot bind --installation ID` | yes |
 | List / attach / detach agents | `kei bot agents list\|add\|remove --installation ID [--agent ID] [--default]` | yes |
-| Delete an installation | `kei bot delete --installation ID --yes` | yes |
+| Delete an installation | `kei bot delete INSTALLATION_ID --yes` | yes |
 | List policies for a workspace | `kei policy list --workspace WS` | yes |
 | Get a policy | `kei policy get ID --workspace WS` | yes |
 | Create a group allow/deny policy | `kei policy create --workspace WS --group GROUP --allow TARGET` (or `--deny TARGET`) | yes |
@@ -524,7 +539,7 @@ policies each belong to exactly one workspace.
 | Can runtimes reach the provider? | `kei model-profiles readiness PROFILE --workspace WS` | yes |
 | Validate an endpoint like the console's Test button (no provider call) | `kei model-profiles test --endpoint URL` / `kei model-profiles test PROFILE [--workspace WS]` | `--endpoint`: no |
 | Delete a model profile | `kei model-profiles delete PROFILE [--workspace WS] --yes` | yes |
-| Credential store | `kei credential-store get [--workspace WS]` / `put [--workspace WS]` (creates it) / `update` (PATCH) (v0.1.34+: `--workspace` reads/writes the workspace override) | yes |
+| Credential store | `kei credential-store get [--workspace WS]` / `put` (creates it) / `update` (PATCH) (`--workspace` on `get` reads a workspace's override) | yes |
 | Entra directory sync (workflow in `kei-directory-sync`) | `kei directory-sync get\|set\|enable\|disable\|report`; see `kei directory-sync set --help` for current flags, including mutually exclusive `--app-id` and `--group-id` | yes |
 | Install Haikei skills for detected agents | `kei skills add` (installs via `npx skills add HaikeiLabs/skills -g`) | no |
 | One-command harness setup (v0.1.34+) | `kei connect HARNESS [--workspace NAME] [--yes]` (creates the installation and its agent, the credential, config, bootstrap, runtime service and harness sync in one step) | yes |
@@ -534,7 +549,7 @@ policies each belong to exactly one workspace.
 | Report a bug (redacted harness transcript) | `kei feedback --description TEXT --export claude\|codex\|opencode [--session ID]` | yes |
 
 All `bot` commands accept `--api-url URL` (override the default control-plane
-URL). `bot bind` works but is not listed in `kei help`.
+URL).
 
 `kei harness` is **keyed by agent**, not by a surrogate harness ID: a harness
 is a property of an installation-agent assignment, so `add` is for custom/SDK
@@ -657,9 +672,10 @@ How a deployed runtime then uses the profile (read of `secret_ref`, credential
 sync, or a secret reference) is in `kei-runtime-setup`.
 
 **Workspace overrides (v0.1.34+).** `kei credential-store get --workspace WS`
-and `kei credential-store put --workspace WS` read or write a workspace-level
-credential store override, separate from the organization-level store. Without
-`--workspace`, the commands address the organization store. If no override
+reads a workspace-level credential store override, separate from the
+organization-level store. Without `--workspace` it reads the organization
+store. `put` and `update` have no `--workspace` flag and always write the
+organization store. If no override
 exists for a workspace, `get --workspace WS` reports that the workspace uses
 the organization's store.
 - `kei model-profiles test` (v0.1.14 or later) does what the console's
@@ -719,8 +735,9 @@ kei bot credential --installation ID --workspace WORKSPACE | <secret-manager imp
 
 ## Agents on a runtime installation
 
-The CLI creates the agent a runtime serves. There is no `kei agents create`:
-the agent comes with the installation's first credential.
+The CLI creates the agent a runtime serves: by default it comes with the
+installation's first credential. To choose the agent yourself, create it first
+with `kei agents create` and pass its ID to `kei bot init --agent` (below).
 
 **New installation and its agent, in workspace WS:**
 
@@ -746,6 +763,8 @@ kei bot agents list --installation INSTALLATION_ID                  # the new ag
 **Use an existing agent instead:**
 
 ```sh
+kei agents create --name "acme-agent" --workspace WS                # prints the new agent's ID
+kei agents list --workspace WS                                      # or find an existing agent's ID
 # Before the first credential: the credential step reuses it and creates none.
 kei bot init --platform cli --name "acme-runtime" --workspace WS --agent AGENT_ID
 # On an installation that already exists: attach it, and make it the default.
@@ -765,9 +784,9 @@ kei bot agents list --installation INSTALLATION_ID   # agent IDs on the installa
 kei overview --workspace WS                          # workspace runtimes and running agents
 ```
 
-Other agent commands: `kei agents move` (another workspace) and, in newer
-releases, `kei agents delete AGENT`; check `kei agents --help`. An agent that
-belongs to no runtime is created in the console or through `kei-api`.
+Other agent commands: `kei agents get`, `update` (name and description),
+`move` (another workspace), and `delete`; check `kei agents --help`. An agent
+from `kei agents create` belongs to no runtime until you attach it as above.
 
 ## Local runtime: `kei setup` + `kei runtime bootstrap`
 
@@ -867,7 +886,7 @@ Per-harness detail is in `kei-harness-setup`.
 
 The installed help currently exposes workspace, group, user, policy, connector,
 harness, model-profile, credential-store, service-principal, directory-sync,
-and agent-move commands. It also exposes `kei skills add` for installing the
+agent, and invitation (list and revoke) commands. It also exposes `kei skills add` for installing the
 Haikei skills. Exact flags and supported operations vary by release; consult
 `kei help` and each command's `--help` before using them. Avoid stale version
 claims in this skill: the binary is the authority.
@@ -911,12 +930,12 @@ kei bot status --installation INSTALLATION_ID
 ## Realistic usage boundaries
 
 - A runtime's agent is created by the CLI with the installation's first
-  credential (`kei bot credential`), attached with `kei bot agents add`, and
-  moved with `kei agents move`. There is no standalone `kei agents create` or
-  agent update. Workspace-scoped group/user/policy operations and org
+  credential (`kei bot credential`), or beforehand with `kei agents create`;
+  it is attached with `kei bot agents add` and moved with `kei agents move`.
+  Workspace-scoped group/user/policy operations and org
   users/service principals are exposed to the extent listed in the installed
-  help. Invitations and other unavailable operations use `kei-api` or the
-  console. For harness policy workflows, load `kei-harness-policy`.
+  help. Invitations can be listed and revoked; sending or accepting one, and
+  other unavailable operations, use `kei-api` or the console. For harness policy workflows, load `kei-harness-policy`.
 - The CLI does not submit tool manifests (the runtime does), create connector
   templates, or grant a connector to a group (that is a policy). `--provider`
   has no `grafana` (or other MCP) value: an MCP server is added with

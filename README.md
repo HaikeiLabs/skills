@@ -194,12 +194,13 @@ skill.
 ## What is deliberately absent
 
 - **No CLI commands that do not exist.** The `kei` CLI — the standalone
-  `kei-cli` repository, not `kei/cmd/kei` — exposes `setup`, `runtime
-  bootstrap`, `login`, `logout`, `upgrade`, and `bot` (`init`, `credential`,
-  `agents`, `status`, `delete`, `bind`). There are no `org`, `workspace`,
-  `connector`, `group`, `policy`, or `user` commands; org management is done
-  through the Kei API (see the `kei-api` skill). There is also no
-  `bot install`, `bot deploy`, `bot destroy`, `bot list`, or `kei setup doctor`
+  `kei-cli` repository, not `kei/cmd/kei` — has commands for setup and the
+  local runtime (`login`, `setup`, `runtime`, `connect`, `harness`), for
+  installations (`bot`), and for `workspaces`, `agents`, `groups`, `users`,
+  `service-principals`, `policy`, `connectors`, and `invitations` (list and
+  revoke only); `kei help` has the full list. There is no `org` command;
+  organizations are created through the Kei API (see the `kei-api` skill).
+  There is also no `bot install`, `bot deploy`, `bot destroy`, or `kei setup doctor`
   — the setup doctor is a skill workflow, not a subcommand. This repo never
   invents a command that is not in the CLI's usage string.
 - **No absolute local paths.** Every reference is product-name- and

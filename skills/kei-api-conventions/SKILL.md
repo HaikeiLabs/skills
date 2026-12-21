@@ -21,20 +21,21 @@ forever, which is the cost being avoided.
 `connector-bindings`, `approval-requests` (identity access-request flow; not per-call approval — see ADR-027), `service-principals`. Not
 `policy`, not `connector_bindings`, not `connectorBindings`.
 
-**A resource is identified by its path.** `/api/v1/policies/{id}`, and a
+**A resource is identified by its path.** `/api/v1/groups/{id}`, and a
 sub-collection hangs off a member: `/api/v1/groups/{id}/children`. Variables
 alternate with collections, so `{id}` always identifies a member of the
 collection immediately before it.
 
-**Standard methods map to HTTP verbs.**
+**Standard methods map to HTTP verbs.** For policies, where `WS_PATH` stands
+for `/api/v1/organizations/{org}/workspaces/{ws}`:
 
 | Operation | Method | Path |
 |---|---|---|
-| List | `GET` | `/api/v1/policies` |
-| Get | `GET` | `/api/v1/policies/{id}` |
-| Create | `POST` | `/api/v1/policies` |
-| Update | `PATCH` | `/api/v1/policies/{id}` |
-| Delete | `DELETE` | `/api/v1/policies/{id}` |
+| List | `GET` | `WS_PATH/policies` |
+| Get | `GET` | `WS_PATH/policies/{id}` |
+| Create | `POST` | `WS_PATH/policies` |
+| Update | `PATCH` | `WS_PATH/policies/{id}` |
+| Delete | `DELETE` | `WS_PATH/policies/{id}` |
 
 New endpoints use `PATCH` with an `update_mask`. Legacy endpoints use `PUT`;
 see the migration section rather than copying them.

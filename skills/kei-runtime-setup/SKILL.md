@@ -200,7 +200,7 @@ returns `409`). Either:
 - **CLI:** `kei bot credential --installation INSTALLATION_ID --workspace <name|id>`.
 
 To recreate with a different name, delete the old installation first:
-`kei bot delete --installation INSTALLATION_ID --yes`.
+`kei bot delete INSTALLATION_ID --yes`.
 
 The web reveal shows `KEI_RUNTIME_CONTROL_PLANE_URL`, `KEI_RUNTIME_TOKEN`,
 and the bootstrap command. `KEI_CREDENTIAL_STORE_INSTALLATION_ID` (the
@@ -421,8 +421,10 @@ The secret must live in a **configured credential store**: the
 organization's store, or the workspace's override store (step 1 below). Kei
 builds the reference from that store's vault, region or project, so a full
 reference to anywhere else is rejected. If the key is in another vault,
-configure that vault as the workspace's override store first
-(`kei credential-store put --workspace WS ...`).
+configure that vault as the workspace's override store first, with
+`PATCH /api/v1/organizations/{org}/workspaces/{ws}/credential-store` (see
+`kei-api`; `kei credential-store put` writes only the organization's store,
+and `kei credential-store get --workspace WS` shows the override).
 
 1. Write the provider key into that store yourself, with your own tooling.
    Kei never writes to your store on this path.
@@ -798,7 +800,7 @@ kei connectors list --workspace WS           # the connector is active once its 
 - The CLI does not provision cloud infrastructure. There is no `bot install`,
   `deploy`, or `destroy` (`kei bot list` only lists installations); the
   customer owns hosting and secrets.
-- `kei bot delete --installation ID --yes` removes the control-plane record and
+- `kei bot delete INSTALLATION_ID --yes` removes the control-plane record and
   revokes the credential. It does not touch customer cloud resources.
 - Never print, paste, commit, or pass the runtime token as an argument, and do
   not ask the user to paste it into the conversation.

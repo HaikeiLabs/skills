@@ -21,7 +21,7 @@ is immediate: there is no overlap window. Every `kei bot` command needs
 `kei login` first, so list it as step 1.
 
 To kill a leaked credential when downtime is acceptable, run
-`kei bot delete --installation INSTALLATION_ID --yes` or rotate immediately.
+`kei bot delete INSTALLATION_ID --yes` or rotate immediately.
 Both invalidate the old token at once.
 
 If bootstrap output is missing `workspace_id` after a rotation, rotate again with
@@ -122,7 +122,7 @@ If the credential leaked and the runtime can stay down, deleting the
 installation revokes its credential immediately:
 
 ```sh
-kei bot delete --installation INSTALLATION_ID --yes
+kei bot delete INSTALLATION_ID --yes
 ```
 
 This removes the control-plane installation entirely (agents detach, a new
