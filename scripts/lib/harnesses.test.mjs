@@ -113,6 +113,15 @@ test('opencode runs with_skill and without_skill under the same sandbox, isolate
   }
 });
 
+test('opencode never installs its plugin package from npm during a run', () => {
+  const cwd = mkdtempSync(path.join(tmpdir(), 'eval-opencode-offline-'));
+  try {
+    assert.equal(opencodeEnvFor(cwd).npm_config_offline, 'true');
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test('pi explicitly loads the staged skill headlessly with only read and an isolated model config', () => {
   const dirs = [mkdtempSync(path.join(tmpdir(), 'pi-eval-a-')), mkdtempSync(path.join(tmpdir(), 'pi-eval-b-'))];
   const saved = process.env.EVAL_DEEPSEEK_BASE_URL;
