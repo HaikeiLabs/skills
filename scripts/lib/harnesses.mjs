@@ -135,6 +135,13 @@ export function privateConfigFile(config, cleanup) {
 // Each run also gets its own data home. opencode keeps its session database
 // there; with one shared database, concurrent runs fail with "database is
 // locked".
+//
+// opencode 1.18 also starts an npm install of @opencode-ai/plugin in every
+// config directory (.opencode and the config home), in the background, with
+// no setting to turn it off. Both directories are new for each run, so each
+// run would install twice, at over 1 GiB of memory and a full CPU: enough to
+// pass the 2 GiB memory guard (memory.mjs). Runs load no plugins, so npm is
+// offline: the install fails at once and opencode goes on without it.
 export function opencodeEnv(config, cwd, configFile = '') {
   const configHome = path.join(cwd, '.eval-config-home');
   const dataHome = path.join(cwd, '.eval-data-home');
@@ -145,6 +152,7 @@ export function opencodeEnv(config, cwd, configFile = '') {
     OPENCODE_CONFIG: configFile,
     OPENCODE_PURE: '1',
     OPENCODE_DISABLE_AUTOUPDATE: '1',
+    npm_config_offline: 'true',
     XDG_CONFIG_HOME: configHome,
     XDG_DATA_HOME: dataHome,
     OPENCODE_DISABLE_CLAUDE_CODE: '1',
