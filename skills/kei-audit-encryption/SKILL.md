@@ -43,7 +43,9 @@ If something is not here, say so. In every answer:
   HMAC (`hmac-sha256:`) that groups repeated calls and is never reversible.
 - **No `args_ciphertext` on records:** say it is normal (opt-in), not a
   miss, and name both fields such a record still carries: without an active
-  customer key, records carry `args_digest` + `digest_key_id` only.
+  customer key, records carry `args_digest` + `digest_key_id` only. If a key
+  is active, look at the record's `args_status`: it says why the arguments
+  are incomplete (see "Records with `args_status`").
 - **Decrypt:** give the command with both output forms,
   `kei audit decrypt --record ID --identity PATH (--out FILE | --stdout)`:
   `--out` writes the file with mode 0600, and printing to stdout needs the
@@ -69,6 +71,7 @@ If something is not here, say so. In every answer:
 | **`args_digest`** | `"hmac-sha256:" + hex(HMAC-SHA256(digest_key, canonical args JSON))`, plus `digest_key_id`. The digest key is per org and Kei-held (KMS-wrapped). It groups repeated calls; it is never reversible. Written on every record, opted in or not. |
 | **`args_ciphertext`** | The age binary output (base64-encoded) of the canonical args JSON encrypted to **all** of the org's active recipients. Present only when the org opted in. |
 | **`recipient_key_ids`** | The list of recipient key ids the `args_ciphertext` was encrypted to. Present iff `args_ciphertext` is. |
+| **`args_status`** | Why a record's arguments are incomplete: `input_unreadable`, `input_too_large` or `ciphertext_too_large`. Left out on every other record. A record that has it never has `args_ciphertext`. |
 | **Audit encryption key** | An org AIP resource (`audit-encryption-keys`): a customer-held age X25519 public key. Kei never receives or stores a private key. States: `active` \| `disabled`; kinds: `customer` \| `escrow`. |
 | **age identity** | The customer's private key file (an `AGE-SECRET-KEY-…` line), written locally by the CLI with mode 0600. The only thing that can decrypt the records. |
 | **Opt-in** | Encryption is OFF unless the org has registered at least one active customer key. |
@@ -140,6 +143,29 @@ an org that never registers a key still gets a correlation-safe audit trail.
 
 The list response carries `"encryption_enabled": true` iff at least one
 active customer key exists; the console uses that field, not its own count.
+
+### Records with `args_status`
+
+A call made through a harness hook is recorded even if its arguments cannot be
+recorded in full. Such a record has no `args_ciphertext`, also with an active
+key, and `args_status` says why:
+
+| `args_status` | What happened |
+| --- | --- |
+| `input_unreadable` | The hook could not read its whole input as JSON in time. `args_digest` covers the bytes it read; the tool is `unknown` if its name could not be read |
+| `input_too_large` | The arguments are larger than the hook records. `args_digest` covers their raw bytes |
+| `ciphertext_too_large` | The arguments were read and digested as usual, but their ciphertext does not fit in a request |
+
+These arguments cannot be decrypted from the record: they are not in it. The
+field needs a `kei-proxy` release whose release notes name `args_status`. The
+audit export has it too, as the last CSV column.
+If `args_status` is missing too, the record does not say why; do not conclude
+that the key is wrong.
+
+Newer `kei-proxy` releases also change a tool name or session ID that Kei cannot
+store, for example a tool name over 255 characters. The changed value keeps its
+start and ends in `[changed:<hash>]`, so shortening does not make two names the
+same.
 
 ## Quick reference (CLI)
 
@@ -223,7 +249,7 @@ ever sees public keys.
    **no decrypt button** in the console.
 4. A record written before the first key — or after the last key was
    disabled — has no `args_ciphertext`. That is the opt-in default, not a
-   failure.
+   failure. If a key was active, check the record's `args_status`.
 
 ## Decrypting locally
 
@@ -244,7 +270,8 @@ kei audit decrypt --record RECORD_ID --identity ~/.config/kei/audit-identity.txt
   `recipient_key_ids` do not include the identity's key cannot be opened with
   it.
 - **No ciphertext on the record:** `no encrypted content` — the org had no
-  active customer key when the record was written (opt-in; normal).
+  active customer key when the record was written (opt-in; normal), or the
+  record has an `args_status`.
 - **Multi-recipient:** any identity whose key appears in the record's
   `recipient_key_ids` can decrypt it.
 
