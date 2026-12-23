@@ -109,9 +109,9 @@ test('report: the workflow names the report-only and serial profiles', () => {
   for (const name of ['REPORT_ONLY_PROFILES', 'EVAL_SERIAL_PROFILES']) {
     assert.ok(list(name).every((p) => profiles.includes(p)), `${name} names only EVAL_PROFILES`);
   }
-  assert.deepEqual(list('REPORT_ONLY_PROFILES'), ['kei-cf-glm-5.3', 'kei-cf-qwen3.8-27b']);
+  assert.deepEqual(list('REPORT_ONLY_PROFILES'), ['kei-cf-bedrock-glm', 'kei-cf-bedrock-qwen']);
   // The self-hosted GLM and Qwen left CI: its runners have no access to them.
   assert.deepEqual(profiles.filter((p) => !list('REPORT_ONLY_PROFILES').includes(p)),
     ['kei-gemini-flash', 'kei-bedrock-qwen3-coder'], 'the profiles that gate');
-  assert.deepEqual(list('EVAL_SERIAL_PROFILES'), ['kei-cf-glm-5.3']);
+  assert.deepEqual(list('EVAL_SERIAL_PROFILES'), ['kei-cf-bedrock-glm']);
 });

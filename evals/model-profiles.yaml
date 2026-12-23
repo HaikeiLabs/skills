@@ -67,29 +67,26 @@ profiles:
     shard_runs: 8
     temperature: 0
     seed: 42
-  # Workers AI (Cloudflare): GLM-5.3 and Qwen 3.8, by Kei profiles in the ci
-  # workspace, read by the installation "CI Cloudflare evals". CI runs them
-  # report-only (REPORT_ONLY_PROFILES) until one clean nightly.
-  kei-cf-glm-5.3:
-    # Workers AI allows GLM-5.3 20 requests a minute per account: one eval at
-    # a time, and CI runs this profile's shards one at a time
-    # (EVAL_SERIAL_PROFILES).
+  # Bedrock (Mantle): GLM-5 and Qwen3-Next-80B-A3B, by Kei profiles in the ci
+  # workspace, read by the installation "CI Cloudflare evals". They replaced
+  # the Workers AI profiles (billed per neuron). CI runs them report-only
+  # (REPORT_ONLY_PROFILES) until they have a baseline. The kei-cf- prefix names
+  # the CI path (OIDC role, per-job kei-proxy), not the provider.
+  kei-cf-bedrock-glm:
+    # The Bedrock quota for GLM is unmeasured: one eval at a time, and CI runs
+    # this profile's shards one at a time (EVAL_SERIAL_PROFILES).
     backend: kei
-    kei_model_profile: cf-glm-5.3
+    kei_model_profile: bedrock-glm
     concurrency: 1
     run_timeout_seconds: 1800
     shard_runs: 8
     temperature: 0
     seed: 42
-    thinking: true
-  kei-cf-qwen3.8-27b:
+  kei-cf-bedrock-qwen:
     backend: kei
-    kei_model_profile: cf-qwen3.8-27b
+    kei_model_profile: bedrock-qwen
     concurrency: 2
     run_timeout_seconds: 1800
     shard_runs: 8
-    temperature: 0.6
-    top_p: 0.95
-    top_k: 20
+    temperature: 0
     seed: 42
-    thinking: true
