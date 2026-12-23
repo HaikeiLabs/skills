@@ -68,9 +68,9 @@ on:
     types: [opened, synchronize, reopened, labeled, unlabeled, closed]
   # The nightly sweep of every suite on the default branch. Six hours after
   # HaikeiLabs/agentware's agent-evals (0 9 * * *), whose whole sweep, GLM-5.3
-  # included, took about 4 hours: this sweep's serial kei-cf-glm-5.3 shards
-  # (eval-serial) then never share Workers AI's per-account GLM rate limit
-  # with agentware's. Until a cross-repo rotation schedules GLM.
+  # included, took about 4 hours: this sweep's serial kei-cf-bedrock-glm
+  # shards (eval-serial) then do not overlap agentware's GLM load. Until a
+  # cross-repo rotation schedules GLM.
   schedule:
     - cron: "0 15 * * *"
   workflow_dispatch:
@@ -116,7 +116,8 @@ env:
   # 3a879e7 is skills#210's merge commit: the grader that reads the Kei model
   # key by reference (#187) plus the Kei CI profiles, which the skill grader
   # reads from this pinned checkout, now including the Workers AI profiles
-  # (kei-cf-glm-5.3, kei-cf-qwen3.8-27b); the Gemini profile sends no seed.
+  # (since replaced by kei-cf-bedrock-*, see evals/model-profiles.yaml; the pin
+  # moves when this change merges); the Gemini profile sends no seed.
   # The memory guard (#223): a harness run over 2 GiB is ended and counted
   # as a run error instead of taking the runner down with the whole shard.
   EVAL_RUNNER_REF: "1f798e65a137c4a08049b18bc1cdca4e5ac7bf7a"
@@ -126,22 +127,23 @@ env:
   EVAL_THRESHOLD: "0.90"
   # EV-C1 §3 profile names. The gate runs the backend: kei profiles as a Kei
   # agent: the runner's in-container kei-proxy serve resolves each one.
-  EVAL_PROFILES: '["kei-gemini-flash", "kei-bedrock-qwen3-coder", "kei-cf-glm-5.3", "kei-cf-qwen3.8-27b"]'
+  EVAL_PROFILES: '["kei-gemini-flash", "kei-bedrock-qwen3-coder", "kei-cf-bedrock-glm", "kei-cf-bedrock-qwen"]'
   # The EVAL_PROFILES that do not gate: their shards run and appear in the
   # comment as informational, but a low score or an error never fails
-  # agent-evals-report. Every profile not listed here gates. The Workers AI
-  # profiles (kei-cf-*) are report-only until one clean nightly. The Kei
+  # agent-evals-report. Every profile not listed here gates. The Bedrock GLM
+  # and Qwen profiles (kei-cf-bedrock-*) are report-only until they have a
+  # baseline; they replaced the Workers AI profiles, which billed per neuron. The Kei
   # profiles of the self-hosted GLM and Qwen left CI: its runners no longer
   # have access to those models.
-  REPORT_ONLY_PROFILES: '["kei-cf-glm-5.3", "kei-cf-qwen3.8-27b"]'
-  # Profiles whose shards run one at a time (the eval-serial job): Workers AI
-  # allows GLM-5.3 20 requests a minute per account. AI Gateway's prepaid
-  # credits raise that to 50; not bought.
-  EVAL_SERIAL_PROFILES: '["kei-cf-glm-5.3"]'
+  REPORT_ONLY_PROFILES: '["kei-cf-bedrock-glm", "kei-cf-bedrock-qwen"]'
+  # Profiles whose shards run one at a time (the eval-serial job): the Bedrock
+  # quota for GLM is unmeasured (Workers AI allowed GLM-5.3 20 requests a
+  # minute per account, shared by every repository).
+  EVAL_SERIAL_PROFILES: '["kei-cf-bedrock-glm"]'
   # The kei-cf-* shards start their own kei-proxy, as the Kei installation
   # "CI Cloudflare evals" (workspace ci): the job assumes this AWS role through
   # GitHub OIDC (environment agent-evals-cf), reads that installation's
-  # runtime credential, and the runner reads the Workers AI key by reference
+  # runtime credential, and the runner reads the model key (Bedrock) by reference
   # with the same session. The runner itself holds no credential for them.
   CF_EVAL_ROLE_ARN: ${{ vars.AGENT_EVALS_CF_ROLE_ARN }}
   CF_EVAL_RUNTIME_SECRET: kei/ci/agent-evals/cf-runtime-token
@@ -166,7 +168,7 @@ env:
   # at 71 shards per profile, more than GitHub's 256 jobs per matrix). They
   # run each case once until they move to other hosts. A profile not named
   # here keeps EVAL_REPEATS.
-  EVAL_REPEATS_BY_PROFILE: '{"kei-gemini-flash": 1, "kei-bedrock-qwen3-coder": 1, "kei-cf-glm-5.3": 1, "kei-cf-qwen3.8-27b": 1}'
+  EVAL_REPEATS_BY_PROFILE: '{"kei-gemini-flash": 1, "kei-bedrock-qwen3-coder": 1, "kei-cf-bedrock-glm": 1, "kei-cf-bedrock-qwen": 1}'
   # Runs (cases x repeats) per eval job, for a profile without shard_runs in
   # the repository's evals/model-profiles.yaml. scope packs the selected suites
   # into shards separately for each profile, of about that profile's
@@ -895,7 +897,7 @@ jobs:
         run: |
           shopt -s globstar nullglob
           cd "$GITHUB_WORKSPACE/_eval/repo"
-          # kei-cf-*: the runner reads the Workers AI model key by reference
+          # kei-cf-*: the runner reads the model key by reference
           # (AWS Secrets Manager) with the default credential chain, using the
           # role session this job assumed (it reads only the model key and the
           # runtime credential), and talks to this job's own kei-proxy with the
