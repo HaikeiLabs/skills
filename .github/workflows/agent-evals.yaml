@@ -578,7 +578,7 @@ jobs:
         id: earlier-aws
         if: github.run_attempt > 1
         continue-on-error: true
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ env.RESULTS_ROLE_ARN }}
           aws-region: us-east-1
@@ -640,7 +640,7 @@ jobs:
       - name: Assume the Cloudflare eval role
         id: cf-aws
         if: startsWith(matrix.profile, 'kei-cf-') && steps.reuse.outputs.status == ''
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ env.CF_EVAL_ROLE_ARN }}
           aws-region: us-east-1
@@ -985,7 +985,7 @@ jobs:
       - name: Credentials for the results bucket
         id: results-aws
         if: always() && steps.reuse.outputs.status == ''
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ env.RESULTS_ROLE_ARN }}
           aws-region: us-east-1
@@ -1071,7 +1071,7 @@ jobs:
         id: results-aws
         if: needs.eval.result != 'skipped' || needs.eval-serial.result != 'skipped'
         continue-on-error: true
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ env.RESULTS_ROLE_ARN }}
           aws-region: us-east-1
