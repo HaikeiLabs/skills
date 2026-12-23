@@ -120,7 +120,10 @@ env:
   # moves when this change merges); the Gemini profile sends no seed.
   # The memory guard (#223): a harness run over 2 GiB is ended and counted
   # as a run error instead of taking the runner down with the whole shard.
-  EVAL_RUNNER_REF: "1f798e65a137c4a08049b18bc1cdca4e5ac7bf7a"
+  # 0cef60a is skills#233's merge commit: the Bedrock Kei profiles
+  # (kei-cf-bedrock-glm, kei-cf-bedrock-qwen) replace the Workers AI ones, and
+  # opencode no longer installs its npm plugin in every run (#232).
+  EVAL_RUNNER_REF: "0cef60a280054f55afd4aa6c15c156fcce35fac9"
   # One harness run at a time per eval job (see the probe step).
   EVAL_MAX_JOBS: "1"
   # EDIT-END settings
