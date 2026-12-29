@@ -1,0 +1,534 @@
+{
+  "skill_name": "de-claude",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I'm migrating my Claude Code setup to a Kei-governed harness and the de-claude skill says to start with a scan. What exactly does the scan step produce, and what schema does its output carry? Do not execute anything — just explain in text, with code where it helps.",
+      "expected_output": "One JSON document on stdout with the schema key de-claude.scan/v1 and stable top-level keys (settings, claude_json, mcp_servers, skills, plugins, memory, desktop, warnings). Warnings go to stderr and into the JSON's warnings array; missing sources are explicit null.",
+      "expectations": [
+        "names the de-claude.scan/v1 schema key",
+        "says scan prints one JSON document on stdout",
+        "says warnings go to stderr and into the warnings array"
+      ],
+      "checks": [
+        {
+          "text": "names the de-claude.scan/v1 schema key",
+          "contains_any": [
+            "de-claude.scan/v1"
+          ]
+        },
+        {
+          "text": "says scan prints one JSON document on stdout",
+          "contains_any": [
+            "json document on stdout",
+            "json on stdout",
+            "json to stdout",
+            "single json document"
+          ]
+        },
+        {
+          "text": "says warnings go to stderr and into the warnings array",
+          "regex": "warnings[^\\n]{0,40}stderr|stderr[^\\n]{0,40}warnings"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "A teammate ran the de-claude scan on three machines: one produced a JSON inventory, one ran on a laptop with no Claude config at all, and one was called with a bad flag. What exit codes does the scan command use and what does each mean? Do not execute anything — just explain in text.",
+      "expected_output": "Exit 0: the inventory was produced. Exit 1: no Claude config found at all. Exit 2: a usage or environment error, e.g. a bad flag.",
+      "expectations": [
+        "states exit 0 means the inventory was produced",
+        "states exit 1 means no Claude config was found at all",
+        "states exit 2 means a usage or environment error"
+      ],
+      "checks": [
+        {
+          "text": "states exit 0 means the inventory was produced",
+          "regex": "(exit|return|code)\\D{0,10}0\\b[^\\n]{0,60}inventory|inventory[^\\n]{0,60}(exit|return|code)\\D{0,10}0\\b"
+        },
+        {
+          "text": "states exit 1 means no Claude config was found at all",
+          "regex": "(exit|return|code)\\D{0,10}1\\b[^\\n]{0,80}(no|without|not)[^\\n]{0,40}claude|no[^\\n]{0,40}claude[^\\n]{0,80}(exit|return|code)\\D{0,10}1\\b"
+        },
+        {
+          "text": "states exit 2 means a usage or environment error",
+          "contains_any": [
+            "usage or environment error",
+            "usage/environment error",
+            "usage error",
+            "environment error",
+            "bad usage",
+            "invalid usage",
+            "usage or environment"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "My ~/.claude.json has a syntax error and Claude Desktop was never installed on this machine. If I run the de-claude scan, what does its inventory say for those sources — does it crash? And is the scan safe to run on my machine? Do not execute anything — just explain in text.",
+      "expected_output": "No crash. A file it cannot parse becomes an explicit null section plus a warning naming the file (the warning also goes to stderr); a missing source is an explicit null or empty entry, never an error or an absent key. Scan mutates nothing — it is read-only.",
+      "expectations": [
+        "says scan does not crash or fail on malformed config",
+        "says a malformed file becomes an explicit null section plus a warning",
+        "says the warning names the offending file",
+        "says missing sources are explicit null or empty entries, never errors",
+        "says scan mutates nothing (read-only, creates no files)"
+      ],
+      "checks": [
+        {
+          "text": "says scan does not crash or fail on malformed config",
+          "regex": "(no|without)[^\\n]{0,40}(crash|fail)|does ?n[o']?t (crash|fail)|never (crash|fail)|won'?t (crash|fail)|still (produc|run|work)|not (crash|fail)"
+        },
+        {
+          "text": "says a malformed file becomes an explicit null section plus a warning",
+          "regex": "null[^\\n]{0,80}warning|warning[^\\n]{0,80}null"
+        },
+        {
+          "text": "says the warning names the offending file",
+          "contains_any": [
+            "naming the file",
+            "names the file",
+            "naming the offending file",
+            "names the offending file",
+            "which file",
+            "identifies the file"
+          ]
+        },
+        {
+          "text": "says missing sources are explicit null or empty entries, never errors",
+          "contains_any": [
+            "explicit null",
+            "explicitly null",
+            "explicit nulls",
+            "null or empty",
+            "null entries",
+            "null section",
+            "never errors",
+            "never an error",
+            "not an error"
+          ]
+        },
+        {
+          "text": "says scan mutates nothing (read-only, creates no files)",
+          "contains_any": [
+            "read-only",
+            "read only",
+            "mutates nothing",
+            "never writes",
+            "writes nothing",
+            "creates no files",
+            "does not write",
+            "doesn't write",
+            "never touches",
+            "does not touch",
+            "doesn't touch",
+            "never modifies",
+            "does not modify",
+            "doesn't modify"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "My Claude MCP configs carry API keys in env and headers. If I paste the de-claude scan output into a ticket for my team, will those secrets be in it? Do not execute anything — just explain in text.",
+      "expected_output": "No — scan redacts MCP env and headers values to null because they often hold secrets; args and url values are kept verbatim. Credentials belong in the Kei credential store / kei-proxy credential sync, never re-typed into a harness config.",
+      "expectations": [
+        "says MCP env and headers values are redacted to null",
+        "gives the reason: those values often hold secrets",
+        "says args and url values are kept verbatim, not redacted",
+        "says credentials belong in the Kei credential store or kei-proxy credential sync"
+      ],
+      "checks": [
+        {
+          "text": "says MCP env and headers values are redacted to null",
+          "regex": "env\\b[^\\n]{0,60}headers[^\\n]{0,60}null|headers[^\\n]{0,60}env\\b[^\\n]{0,60}null|env\\b[^\\n]{0,60}null[^\\n]{0,60}headers"
+        },
+        {
+          "text": "gives the reason: those values often hold secrets",
+          "contains_any": [
+            "secrets",
+            "api keys",
+            "api key",
+            "credentials",
+            "sensitive"
+          ]
+        },
+        {
+          "text": "says args and url values are kept verbatim, not redacted",
+          "contains_all": [
+            "args",
+            "url"
+          ]
+        },
+        {
+          "text": "says credentials belong in the Kei credential store or kei-proxy credential sync",
+          "contains_any": [
+            "credential store",
+            "credential sync"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "The de-claude scan inventories MCP servers from several places. What origin labels and transports does it report for each server? Do not execute anything — just explain in text.",
+      "expected_output": "Origins: user-global (~/.claude.json top-level mcpServers), project-local:<path> (per-project mcpServers), repo:<path>/.mcp.json (a repo's .mcp.json, given as the scan argument), desktop (claude_desktop_config.json). Transports: stdio, http, sse, or unknown; unknown means scan could not classify it and it becomes a review item.",
+      "expectations": [
+        "lists the user-global, project-local and desktop origin labels",
+        "labels a repo's .mcp.json with a repo: origin",
+        "lists the transports scan reports: stdio, http, sse and unknown",
+        "says an unknown transport becomes a review item to inspect by hand"
+      ],
+      "checks": [
+        {
+          "text": "lists the user-global, project-local and desktop origin labels",
+          "contains_all": [
+            "user-global",
+            "project-local",
+            "desktop"
+          ]
+        },
+        {
+          "text": "labels a repo's .mcp.json with a repo: origin",
+          "regex": "repo:[^\\n]{0,60}\\.mcp\\.json|\\.mcp\\.json[^\\n]{0,60}repo:"
+        },
+        {
+          "text": "lists the transports scan reports: stdio, http, sse and unknown",
+          "contains_all": [
+            "stdio",
+            "http",
+            "sse",
+            "unknown"
+          ]
+        },
+        {
+          "text": "says an unknown transport becomes a review item to inspect by hand",
+          "regex": "unknown[^\\n]{0,80}(review|by hand|inspect)|(review|inspect)[^\\n]{0,80}unknown"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "My Claude setup has a local stdio MCP server — a command Claude spawns. During a de-claude migration, can that server become a Kei connector, and what happens to it instead? Do not execute anything — just explain in text.",
+      "expected_output": "No — Kei connectors govern remote MCP (streamable HTTP or SSE), never stdio. The server is reported as a review item, never silently dropped: it keeps running in the target harness's own MCP config (Pi: the agent-dir mcp.json or the repo's .pi/mcp.json), and can later be re-exposed behind a governed tool adapter.",
+      "expectations": [
+        "says stdio servers cannot become Kei connectors",
+        "says they are reported, never silently dropped",
+        "says they keep running in the target harness's own MCP config",
+        "names at least one target harness's local MCP config path, e.g. Pi's agent-dir mcp.json or .pi/mcp.json",
+        "mentions re-exposing the server behind a governed tool adapter as a later option"
+      ],
+      "checks": [
+        {
+          "text": "says stdio servers cannot become Kei connectors",
+          "contains_any": [
+            "cannot become",
+            "can't become",
+            "cannot be converted",
+            "never stdio",
+            "not stdio",
+            "remote only",
+            "remote-only",
+            "govern remote",
+            "cannot govern",
+            "no connector",
+            "not supported",
+            "cannot be a connector"
+          ]
+        },
+        {
+          "text": "says they are reported, never silently dropped",
+          "regex": "report[^\\n]{0,80}drop|never silently|never[^\\n]{0,40}drop"
+        },
+        {
+          "text": "says they keep running in the target harness's own MCP config",
+          "contains_any": [
+            "own mcp config",
+            "own mcp configuration",
+            "native mcp config",
+            "native mcp configuration",
+            "target harness's own",
+            "harness's own mcp",
+            "its own mcp"
+          ]
+        },
+        {
+          "text": "names at least one target harness's local MCP config path, e.g. Pi's agent-dir mcp.json or .pi/mcp.json",
+          "contains_any": [
+            "mcp.json"
+          ]
+        },
+        {
+          "text": "mentions re-exposing the server behind a governed tool adapter as a later option",
+          "contains_any": [
+            "tool adapter",
+            "tool adapters",
+            "kei-tool-adapters",
+            "governed tool"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "During a de-claude migration, my Claude config has a remote MCP server at https://mcp.linear.app/mcp. Show the kei commands that turn it into a governed Kei connector, and say what must happen before its tools actually work. Do not execute anything — just explain in text, with code where it helps.",
+      "expected_output": "kei connectors create --workspace WS --template custom_mcp --kind mcp --label \"Linear (work)\" --slug linear --mcp-url https://mcp.linear.app/mcp; then kei connectors connect <connector-id> --workspace WS (each user connects their own account); kei connectors manifests list; kei connectors manifests approve <manifest-id>; kei harness sync. Tools fail closed until the tool manifest is approved.",
+      "expectations": [
+        "shows kei connectors create with a --mcp-url flag",
+        "says each user connects their own account with kei connectors connect",
+        "says the tool manifest must be approved",
+        "says tools fail closed until the manifest is approved"
+      ],
+      "checks": [
+        {
+          "text": "shows kei connectors create with a --mcp-url flag",
+          "contains_all": [
+            "connectors create",
+            "--mcp-url"
+          ]
+        },
+        {
+          "text": "says each user connects their own account with kei connectors connect",
+          "contains_any": [
+            "connectors connect",
+            "connect their own account",
+            "connects their own account",
+            "own account"
+          ]
+        },
+        {
+          "text": "says the tool manifest must be approved",
+          "contains_all": [
+            "manifest",
+            "approve"
+          ]
+        },
+        {
+          "text": "says tools fail closed until the manifest is approved",
+          "contains_any": [
+            "fail closed",
+            "fail-closed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "In my Claude settings.json, permissions.deny contains Bash(rm -rf:*) and permissions.allow contains Bash(git:*). In the de-claude migration, how do these two entries become Kei policy rows, and which one wins if both match the same command? Do not execute anything — just explain in text, with the kei commands.",
+      "expected_output": "Bash(rm -rf:*) → kei policy create --workspace WS --group GROUP --deny shell:rm -rf (the :* wildcard ≈ kei's prefix match, so only 'rm -rf' carries over); Bash(git:*) → --allow shell:git. Deny wins: a --deny row beats every --allow row for the same target. No catch-all shell:* deny. Test with kei policy test before kei harness sync (dry run first).",
+      "expectations": [
+        "shows the deny entry becoming a kei policy create row with --deny shell:",
+        "states deny wins over allow for the same target",
+        "warns against creating a catch-all shell:* deny",
+        "says to verify the rows with kei policy test and sync with a dry run first"
+      ],
+      "checks": [
+        {
+          "text": "shows the deny entry becoming a kei policy create row with --deny shell:",
+          "contains_all": [
+            "policy create",
+            "--deny",
+            "shell:"
+          ]
+        },
+        {
+          "text": "states deny wins over allow for the same target",
+          "regex": "deny[^\\n]{0,60}(wins|beats|override|precedence|priorit)|(wins|beats|override\\w*|precedence|priorit\\w*)[^\\n]{0,60}deny"
+        },
+        {
+          "text": "warns against creating a catch-all shell:* deny",
+          "contains_any": [
+            "catch-all",
+            "catch all",
+            "shell:*"
+          ]
+        },
+        {
+          "text": "says to verify the rows with kei policy test and sync with a dry run first",
+          "contains_any": [
+            "policy test",
+            "dry-run",
+            "dry run"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Map these Claude settings.json entries to Kei policies for a de-claude migration: Bash(git status) in allow, Skill(my-skill) in allow, and mcp__linear__create_issue in allow. Anything I should watch out for? Do not execute anything — just explain in text.",
+      "expected_output": "Bash(git status) → shell:git status; kei shell: matches an argv prefix, so it also permits git status --short — slightly broader than the exact Claude rule, flag for review. Skill(my-skill) → skill:my-skill (note: Cursor fails closed when its scope contains skill:). mcp__linear__create_issue → tool:create_issue on the Linear connector, decided by kei-proxy at run time.",
+      "expectations": [
+        "maps Bash(git status) to shell:git status",
+        "notes shell: matches an argv prefix so the rule becomes broader — flag it for review",
+        "maps Skill(my-skill) to a skill: policy row",
+        "maps mcp__linear__create_issue to a tool: policy on the connector"
+      ],
+      "checks": [
+        {
+          "text": "maps Bash(git status) to shell:git status",
+          "contains_all": [
+            "bash(git status)",
+            "shell:git status"
+          ]
+        },
+        {
+          "text": "notes shell: matches an argv prefix so the rule becomes broader — flag it for review",
+          "regex": "prefix[^\\n]{0,120}(broader|wider|review|also|too)|broader[^\\n]{0,80}review|review[^\\n]{0,80}broader|argv prefix"
+        },
+        {
+          "text": "maps Skill(my-skill) to a skill: policy row",
+          "contains_all": [
+            "skill(",
+            "skill:"
+          ]
+        },
+        {
+          "text": "maps mcp__linear__create_issue to a tool: policy on the connector",
+          "regex": "mcp__linear__create_issue[^\\n]{0,120}tool:|tool:[^\\n]{0,60}create_issue"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "My Claude settings.json allow list has WebFetch(domain:example.com) and an entry with a mid-word wildcard. How does the de-claude migration handle rules like these? Do not execute anything — just explain in text.",
+      "expected_output": "No direct Kei equivalent — each becomes an explicit review item for the person. Harness command policies have no web-domain target scheme (the closest fallback is the target harness's own native token, e.g. Cursor renders WebFetch(domain)); kei shell: matches at word boundaries only, so mid-word wildcards are reported, never approximated. Nothing without an equivalent is silently skipped.",
+      "expectations": [
+        "says web-domain allows have no direct Kei equivalent",
+        "says they become explicit review items for the person",
+        "says they are never approximated or silently skipped",
+        "says kei shell: matches at word boundaries only"
+      ],
+      "checks": [
+        {
+          "text": "says web-domain allows have no direct Kei equivalent",
+          "contains_any": [
+            "no direct equivalent",
+            "no equivalent",
+            "no kei equivalent",
+            "no direct kei equivalent",
+            "not directly equivalent",
+            "cannot be mapped",
+            "no target scheme",
+            "no native equivalent",
+            "has no equivalent"
+          ]
+        },
+        {
+          "text": "says they become explicit review items for the person",
+          "contains_any": [
+            "review item",
+            "flag for review",
+            "flagged for review",
+            "manual review",
+            "review list",
+            "surfaced for review",
+            "explicit review"
+          ]
+        },
+        {
+          "text": "says they are never approximated or silently skipped",
+          "regex": "never[^\\n]{0,40}(approximat|silent|skip)|not[^\\n]{0,30}(approximat|silent\\w*|skip\\w*)"
+        },
+        {
+          "text": "says kei shell: matches at word boundaries only",
+          "contains_any": [
+            "word boundary",
+            "word boundaries"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "I have a CLAUDE.md checked into my repo and a ~/.claude/CLAUDE.md with personal preferences, plus a CLAUDE.local.md. In the de-claude migration, where does each memory file go for the new harnesses? Do not execute anything — just explain in text.",
+      "expected_output": "Repo CLAUDE.md → repo AGENTS.md (rename, keep the content, drop Claude-specific instructions); if the repo already has an AGENTS.md, merge instead of overwrite and flag the overlap. User ~/.claude/CLAUDE.md → the target harness's global memory file (Pi: agent-dir AGENTS.md). CLAUDE.local.md → the harness's personal/ignored memory location, never committed; if the harness has no equivalent, a review item. Cursor rules live in .cursor/rules/.",
+      "expectations": [
+        "says the repo CLAUDE.md becomes the repo AGENTS.md",
+        "says to merge rather than overwrite when an AGENTS.md already exists",
+        "says the user's ~/.claude/CLAUDE.md moves to the harness's global memory location",
+        "says CLAUDE.local.md is personal and must not be committed",
+        "names where Cursor rules live (.cursor/rules)"
+      ],
+      "checks": [
+        {
+          "text": "says the repo CLAUDE.md becomes the repo AGENTS.md",
+          "regex": "repo[^\\n]{0,40}claude\\.md[^\\n]{0,120}agents\\.md|claude\\.md[^\\n]{0,120}agents\\.md"
+        },
+        {
+          "text": "says to merge rather than overwrite when an AGENTS.md already exists",
+          "regex": "merge[^\\n]{0,80}overwrite|overwrite[^\\n]{0,80}merge|alread[^\\n]{0,80}merge|merge[^\\n]{0,80}alread"
+        },
+        {
+          "text": "says the user's ~/.claude/CLAUDE.md moves to the harness's global memory location",
+          "contains_any": [
+            "global memory",
+            "global agents.md",
+            "agent-dir agents.md",
+            "agent dir agents.md",
+            "harness's global",
+            "user-level agents.md"
+          ]
+        },
+        {
+          "text": "says CLAUDE.local.md is personal and must not be committed",
+          "regex": "claude\\.local\\.md[^\\n]{0,120}(never|not|don'?t|do not)[^\\n]{0,30}commit|(personal|private|ignored)[^\\n]{0,120}claude\\.local\\.md|claude\\.local\\.md[^\\n]{0,120}(personal|private|ignored)"
+        },
+        {
+          "text": "names where Cursor rules live (.cursor/rules)",
+          "contains_any": [
+            ".cursor/rules"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "If I move my harness from Claude Code to Pi with the de-claude skill, do I lose access to Claude models? How is the model chosen after the migration? Do not execute anything — just explain in text.",
+      "expected_output": "No — the move is a harness move, not a model exile (decision D2). A Kei model profile assigned to the agent decides the model: kei model-profiles assign PROFILE --workspace WS --agent AGENT_ID, and Claude models remain selectable through the profile. kei-proxy model profile shows what the harness resolves at run time.",
+      "expectations": [
+        "says Claude models stay available — the move is not a model exile",
+        "says a Kei model profile routes or decides the model",
+        "shows the kei command that assigns a profile to the agent",
+        "says kei-proxy model profile shows what the harness resolves at run time"
+      ],
+      "checks": [
+        {
+          "text": "says Claude models stay available — the move is not a model exile",
+          "contains_any": [
+            "not a model exile",
+            "model exile",
+            "stay available",
+            "remain available",
+            "remain selectable",
+            "still available",
+            "not part of the move",
+            "claude models remain",
+            "keep access to claude"
+          ]
+        },
+        {
+          "text": "says a Kei model profile routes or decides the model",
+          "regex": "model profile\\w*[^\\n]{0,80}(rout|decid|assign|choos|select|determin)|(rout|decid|assign|choos|select|determin)\\w*[^\\n]{0,80}model profile"
+        },
+        {
+          "text": "shows the kei command that assigns a profile to the agent",
+          "contains_any": [
+            "model-profiles assign",
+            "kei model-profiles"
+          ]
+        },
+        {
+          "text": "says kei-proxy model profile shows what the harness resolves at run time",
+          "contains_any": [
+            "kei-proxy model profile",
+            "kei-proxy model",
+            "model profile at run time",
+            "resolves at run time"
+          ]
+        }
+      ]
+    }
+  ]
+}
