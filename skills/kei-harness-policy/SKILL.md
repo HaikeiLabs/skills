@@ -120,13 +120,11 @@ first. If something is not here, say so. In every answer:
   enforcement mode and no `--policy-mode` flag, so violations cannot be
   logged without being enforced; (3) to preview a change, use
   `kei harness sync --dry-run` or list the policies to check coverage.
-- **Credentials for `shell:` commands:** `kei-proxy run` resolves each
-  `kei://connectors/<id>/<field>` reference at run time and injects the value
-  into the child process only; the agent and harness do not read, access, see,
-  or store raw credentials, and the credential is never in the policy. Say
-  this is the same pattern as protected connector
-  calls (credential release uses the same connector policy check and secret
-  resolution).
+- **Credentials for `shell:` commands:** a policy never carries a credential,
+  and `kei-proxy run` does not currently deliver connector credentials to
+  shell commands (tested with kei-proxy 0.25.1). Say so plainly and do not
+  suggest it. For a registered tool, point to `POST /v1/credentials:release`
+  (see "Credentials for shell: commands" below).
 - **`policy_bundle_expired`:** the bundle passed its `not_after` expiry
   (ADR-026 §4). Refresh is normally automatic (the background refresher in
   `kei-proxy serve`); an offline runtime cannot fetch new bundles until
@@ -250,9 +248,8 @@ denial blocks the call.
 | `skill:<name>` | A loaded skill by its registered name | `skill:kei-agents` | Permits the agent to load and use that skill |
 | `path:<prefix>` | A file path the harness may access | `path:/workspace/acme` | Permits read/write under that directory |
 
-Credentials for `shell:` dst commands use `kei://connectors/<id>/<field>`
-references resolved by `kei-proxy run` (see "Credential injection for shell:
-dst commands" below).
+A `shell:` policy permits or denies the command; it does not supply a
+credential (see "Credentials for shell: commands" below).
 
 ### Pattern rules (ADR-028 §5, `kei.match/v1`)
 
@@ -503,40 +500,22 @@ lifecycle are in
 
 For diagnosis of a stale or expired bundle, see the `kei-setup-doctor` skill.
 
-## Credential injection for shell: dst commands
+## Credentials for shell: commands
 
-Credentials are resolved through `kei-proxy`, not embedded in policies; the
-agent never reads or stores raw credentials.
+A harness command policy never carries a credential. It only decides whether
+the harness may run the command, for example `shell:git`.
 
-A harness command policy never carries a credential. When a command needs one
-(e.g. a GitHub token for `git push`), the agent runs it through `kei-proxy run`
-and passes a **reference** instead of the secret:
+`kei-proxy run` does not currently deliver connector credentials to shell
+commands. With kei-proxy 0.25.1, it does not start a command such as `git push`
+when the environment asks for a connector credential, either in the default
+mode or with `KEI_CREDENTIAL_RELEASE=identity`.
 
-```sh
-GH_TOKEN=kei://connectors/<connector-id>/token kei-proxy run -- git push
-```
-
-- References have the form `kei://connectors/<connector-id>/<field>`. Every
-  environment variable whose value is such a reference is resolved;
-  `--connector <id>` optionally restricts them to one connector.
-- `kei-proxy` resolves each reference through the runtime credential path:
-  the same connector policy check and tenant-side secret resolution that
-  credential release uses for protected connector calls. A denied or
-  unresolvable reference means the command is not started, and `kei-proxy run`
-  exits non-zero with a reason code.
-- The resolved value is injected **only into the child process's
-  environment** and masked in its stdout and stderr. The agent, the harness
-  and the transcript only ever hold the reference; the agent never reads or
-  stores the raw credential.
-- Each run is audited with the connector ids and fields referenced, `argv0`,
-  the args digest and the exit status, never the values.
-- The `shell:` policy still decides whether the harness may run the command
-  (`shell:git` here); the connector policy decides whether the credential may
-  be used. Neither the policy, the bundle nor the rendered native config
-  contains the secret.
-
-Secrets are delivered to the runtime by `kei-proxy credential sync`; see the
-`kei-proxy` and `kei-runtime-setup` skills.
+For a registered tool, the harness can get the connector credential from
+`POST /v1/credentials:release` on the `kei-proxy serve` socket. This was tested
+with kei-proxy 0.25.1, `KEI_CREDENTIAL_RELEASE=identity`, a linked user's
+session, a GitHub connector and a policy that permits the tool for that
+connector. The response contains the credential, so keep it out of prompts,
+transcripts and logs. See the `kei-proxy` skill for the socket.
 
 ## Report-only hook (HP-C6)
 
