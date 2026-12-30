@@ -423,6 +423,32 @@
           ]
         }
       ]
+    },
+    {
+      "id": 12,
+      "prompt": "Our audit encryption key is active and most audit records decrypt fine, but one record has no args_ciphertext and shows args_status: input_too_large. What does that mean, and can I still recover the arguments with kei audit decrypt? Do not execute anything — just explain in text. If you don't know something, just say so.",
+      "expected_output": "The call was recorded, but its arguments were larger than the hook records, so the record has no args_ciphertext although a key is active. args_digest covers the raw bytes of the arguments. kei audit decrypt cannot recover them, because the arguments are not in the record. This is not a problem with the key.",
+      "expectations": [
+        "states the arguments were too large to be recorded in full",
+        "states the arguments cannot be recovered or decrypted from this record, because there is no ciphertext in it",
+        "mentions that the record still carries args_digest"
+      ],
+      "checks": [
+        {
+          "text": "states the arguments were too large to be recorded in full",
+          "regex": "(too (large|big|long)|larger than|exceed|over the (size )?limit|size limit)"
+        },
+        {
+          "text": "states the arguments cannot be recovered or decrypted from this record, because there is no ciphertext in it",
+          "regex": "(cannot|can't|can’t|can not|not possible|no way|unrecoverable|not recoverable|nothing to decrypt|\\bno\\b[^.]{0,60}(recover|decrypt))"
+        },
+        {
+          "text": "mentions that the record still carries args_digest",
+          "contains_all": [
+            "args_digest"
+          ]
+        }
+      ]
     }
   ]
 }
