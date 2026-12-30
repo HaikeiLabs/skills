@@ -1,0 +1,251 @@
+{
+  "schema": "de-claude.scan/v1",
+  "generated_at": "2026-12-29T00:00:00Z",
+  "home": "/home/alice",
+  "repo": "/home/alice/repo",
+  "settings": {
+    "path": "/home/alice/.claude/settings.json",
+    "exists": true,
+    "permissions": {
+      "allow": [
+        "Bash(git status)",
+        "Bash(npm run test:*)",
+        "Read(./src/**)",
+        "Skill(pdf)",
+        "mcp__pg__query",
+        "Bash(docker *compose*)",
+        "WebFetch(domain:example.com)",
+        "Bash",
+        42
+      ],
+      "deny": [
+        "Read(./.env)",
+        "Bash(rm -rf:*)",
+        "Bash",
+        "Skill",
+        "mcp__pg",
+        "Edit(./generated/)"
+      ]
+    },
+    "enabled_plugins": [
+      "haikei@haikeilabs"
+    ],
+    "other_keys": [
+      "hooks",
+      "theme"
+    ]
+  },
+  "claude_json": {
+    "path": "/home/alice/.claude.json",
+    "exists": true,
+    "mcp_servers": {
+      "remote-linear": {
+        "type": "http",
+        "url": "https://mcp.linear.app/mcp",
+        "headers": {
+          "Authorization": null
+        }
+      },
+      "local-fs": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "@modelcontextprotocol/server-filesystem",
+          "/tmp"
+        ],
+        "env": {
+          "FS_TOKEN": null
+        }
+      },
+      "legacy-api": {
+        "url": "http://10.0.0.5:8080/api"
+      },
+      "mystery": {
+        "weird": true
+      }
+    },
+    "projects": [
+      {
+        "path": "/home/alice/dev/app",
+        "mcp_servers": {
+          "pg": {
+            "command": "npx",
+            "args": [
+              "-y",
+              "@modelcontextprotocol/server-postgres"
+            ]
+          }
+        },
+        "enabled_mcpjson_servers": [
+          "shared-tools"
+        ],
+        "disabled_mcpjson_servers": [],
+        "allowed_tools": [
+          "mcp__pg__query"
+        ]
+      },
+      {
+        "path": "/home/alice/dev/empty",
+        "mcp_servers": {},
+        "enabled_mcpjson_servers": [],
+        "disabled_mcpjson_servers": [],
+        "allowed_tools": []
+      }
+    ],
+    "projects_total": 2,
+    "other_keys": [
+      "numStartups"
+    ]
+  },
+  "mcp_servers": {
+    "servers": [
+      {
+        "name": "remote-linear",
+        "origin": "user-global",
+        "transport": "http",
+        "config": {
+          "type": "http",
+          "url": "https://mcp.linear.app/mcp",
+          "headers": {
+            "Authorization": null
+          }
+        }
+      },
+      {
+        "name": "local-fs",
+        "origin": "user-global",
+        "transport": "stdio",
+        "config": {
+          "command": "npx",
+          "args": [
+            "-y",
+            "@modelcontextprotocol/server-filesystem",
+            "/tmp"
+          ],
+          "env": {
+            "FS_TOKEN": null
+          }
+        }
+      },
+      {
+        "name": "legacy-api",
+        "origin": "user-global",
+        "transport": "http",
+        "config": {
+          "url": "http://10.0.0.5:8080/api"
+        }
+      },
+      {
+        "name": "mystery",
+        "origin": "user-global",
+        "transport": "unknown",
+        "config": {
+          "weird": true
+        }
+      },
+      {
+        "name": "pg",
+        "origin": "project-local:/home/alice/dev/app",
+        "transport": "stdio",
+        "config": {
+          "command": "npx",
+          "args": [
+            "-y",
+            "@modelcontextprotocol/server-postgres"
+          ]
+        }
+      },
+      {
+        "name": "desktop-fs",
+        "origin": "desktop",
+        "transport": "stdio",
+        "config": {
+          "command": "/usr/local/bin/desktop-fs"
+        }
+      },
+      {
+        "name": "shared-tools",
+        "origin": "repo:/home/alice/repo/.mcp.json",
+        "transport": "sse",
+        "config": {
+          "type": "sse",
+          "url": "https://example.com/sse"
+        }
+      }
+    ],
+    "counts": {
+      "total": 7,
+      "by_transport": {
+        "http": 2,
+        "stdio": 3,
+        "unknown": 1,
+        "sse": 1
+      }
+    }
+  },
+  "skills": {
+    "dir": "/home/alice/.claude/skills",
+    "exists": true,
+    "skills": [
+      {
+        "name": "bar",
+        "path": "/home/alice/.claude/skills/bar",
+        "has_skill_md": false
+      },
+      {
+        "name": "foo",
+        "path": "/home/alice/.claude/skills/foo",
+        "has_skill_md": true
+      }
+    ],
+    "other_entries": [
+      "notes.txt"
+    ]
+  },
+  "plugins": {
+    "dir": "/home/alice/.claude/plugins",
+    "exists": true,
+    "config_path": "/home/alice/.claude/plugins/config.json",
+    "installed_repos": [
+      "haikei"
+    ],
+    "marketplaces_path": "/home/alice/.claude/plugins/known_marketplaces.json",
+    "known_marketplaces": [
+      "claude-plugins-official",
+      "haikei"
+    ]
+  },
+  "memory": {
+    "user_claude_md": {
+      "path": "/home/alice/.claude/CLAUDE.md",
+      "exists": true,
+      "bytes": 14
+    },
+    "repo_claude_md": {
+      "path": "/home/alice/repo/CLAUDE.md",
+      "exists": true,
+      "bytes": 17
+    },
+    "repo_claude_local_md": {
+      "path": "/home/alice/repo/CLAUDE.local.md",
+      "exists": true,
+      "bytes": 15
+    },
+    "desktop_memory_dir": {
+      "path": "/home/alice/Library/Application Support/Claude/memory",
+      "exists": false
+    }
+  },
+  "desktop": {
+    "config_dir": "/home/alice/Library/Application Support/Claude",
+    "config_path": "/home/alice/Library/Application Support/Claude/claude_desktop_config.json",
+    "config_exists": true,
+    "mcp_servers": {
+      "desktop-fs": {
+        "command": "/usr/local/bin/desktop-fs"
+      }
+    },
+    "config_other_keys": []
+  },
+  "warnings": []
+}

@@ -3,8 +3,10 @@
 How each piece of a Claude setup (Claude Code, Claude Desktop) maps onto the
 Kei-governed harnesses — Codex, OpenCode, Cursor CLI, and Pi. `scan`
 inventories the Claude side; these tables say what each inventoried item
-becomes. The converters in later layers of plan P-0013 implement these
-tables; until then, apply them by hand.
+becomes. The `convert` subcommand of `scripts/de-claude.sh` implements these
+tables as a migration plan (`de-claude.plan/v1`, [§7](#7-migration-plan-schema-de-claudeplanv1));
+anything the tables cannot decide safely comes back as a review item in the
+plan, and until a decision lands, apply the table by hand.
 
 How to read this file:
 
@@ -90,6 +92,14 @@ Sequence that keeps D1 honest:
 5. Remove the rows from `~/.claude/settings.json` last, when the Claude
    harness itself is retired.
 
+Converter decisions that keep this table honest (the plan encodes them; see
+§7): `allow` rows on file tools (`Read`/`Edit`/`Write`) are **not** converted
+— harnesses allow file tools by default, and a command-policy row would be a
+native permission duplication (D1); `deny` rows on file tools become
+`path:` rows with the OpenCode-only caveat above; bare tool rules
+(`Bash`, `Read`, `Skill` with no specifier) and catch-alls (`Bash(:*)`) are
+review items, never rows; every deny row carries the deny-wins note.
+
 ## 2. MCP servers → kei connectors
 
 Sources scan inventories, each labeled with an `origin`:
@@ -137,6 +147,12 @@ Notes:
   Scan redacts them (`null`) and so does this table: credentials belong in
   the Kei credential store / kei-proxy credential sync
   (`../kei-runtime-setup/SKILL.md`), never re-typed into a harness config.
+  A remote server whose config carries `headers`/`env` keys is therefore
+  **plan-only** in the converter (review item): create it per user instead —
+  `kei connectors create --account-model per_user` for account-scoped
+  providers, or create the MCP connector and run
+  `kei connectors connect <connector-id>` for the per-user OAuth flow
+  (`../kei-mcp-connectors/SKILL.md`).
 
 ## 3. Memory: CLAUDE.md → AGENTS.md and per-harness rules
 
@@ -275,3 +291,106 @@ exists but holds nothing) — never errors, never absent keys. A malformed
 JSON file becomes `null` for its section plus a warning naming the file.
 `mcp_servers.origins`: `user-global`, `project-local:<path>`,
 `repo:<path>/.mcp.json`, `desktop`.
+
+---
+
+## 7. Migration plan schema (`de-claude.plan/v1`)
+
+`scripts/de-claude.sh convert [SCAN_FILE|-]` turns a `de-claude.scan/v1`
+document into one JSON plan on stdout (`--out FILE` writes it to a file
+instead). Plan mode is read-only. Exit codes: `0` plan written, `1` the scan
+document is missing/invalid/has the wrong schema (or a `--write` run
+finished with failed actions), `2` usage or environment error.
+
+Top-level keys in fixed order: `schema`, `generated_at`, `mode` (`plan` or
+`write`), `scan` (the input document, verbatim — the plan is the audit
+trail), `workspace`, `group`, `summary`, `notes`, `actions`, `review`,
+`warnings` (`results` when `mode` is `write`).
+
+- **`actions[]`** — decisions the converter made. Each action has `id`
+  (`policy-allow-001`…), `area` (`policies`, `connectors`, `memory`,
+  `skills`), `kind` (`policy_create`, `connector_create`, `memory_write`,
+  `skill_install`), `source` (the scan location it came from), `target`,
+  `value` (the payload), `command` (the exact kei/shell command `--write`
+  runs, or the `cp` it performs) and `notes`.
+- **`review[]`** — items the plan refuses to decide: catch-all shell rules
+  (D1), mid-word Bash wildcards, bare tool rules, web rules, `unknown`
+  transports, stdio servers (report, never drop — W1b), credential-bearing
+  remote servers (plan-only + per-user pointer), memory conflicts, skills
+  without `SKILL.md`, plugins, `CLAUDE.local.md` and Desktop memory. Each
+  has `id`, `area`, `source`, `reason`, `value`, `suggestion`.
+- **`summary`** — action and review counts per area.
+- **`notes[]`** — plan-level semantics: deny wins over allow; no catch-all
+  `shell:*` deny (D1); exact-match Bash rules broaden to `shell:` prefix
+  matches; stdio servers are never dropped.
+
+`--write` executes the plan and needs at least one area flag
+(`--policies`, `--connectors`, `--memory`, `--skills`); untouched areas are
+reported as `not_requested`. Policy and connector areas require
+`--workspace NAME` and `--group NAME` and the `kei` CLI on PATH. Every
+action is idempotent: an existing identical memory/skill target is
+`skipped_existing`; a memory target with different content is never
+overwritten — the plan turns it into a review item and no action runs (the
+review carries the merge decision); a differing skill tree is
+`skipped_conflict`; and a kei create that answers "already
+exists" counts as `skipped_existing`, not a failure. The report (same
+schema, `mode: write`, plus `results[]` with per-action
+`executed`/`skipped_existing`/`skipped_conflict`/`not_requested`/`failed`)
+exits `1` when any action failed, `0` otherwise. `--write` never prompts:
+kei commands run with `--yes`.
+
+## 8. Eval parity for user skills
+
+A user-authored skill that moves from Claude to a Kei-governed harness must
+keep working on the harness's model profile. `scripts/de-claude.sh parity
+SKILL_DIR` proves it with deterministic evals — no LLM grader
+(`../test-agents/SKILL.md` for the assertion vocabulary). It is the parity
+lane only: HaikeiLabs skills keep their own `evals/evals.json` process
+(decision D4; parity warns when it sees one).
+
+Flow:
+
+1. **Spec** — `SKILL_DIR/evals/parity-spec.json`, schema
+   `de-claude.parity-spec/v1`: `skill`, `repeats` (default 3), `tools`
+   (declared tool names or defs), and `cases[]` with `id`, `prompt`,
+   optional `allowed_tools`, and assertions under `expect` (`tool`, `args`,
+   `required_arg_keys`, `forbidden_arg_keys`, `forbidden_tools`, `deny`)
+   and `content` (`contains_all`, `contains_any`, `regex`,
+   `not_contains`). A `deny` case requires `allowed_tools`; every
+   `expect.tool` and `allowed_tools` entry must be declared in `tools`.
+   `--init` writes a starter spec; `--spec FILE` points elsewhere.
+2. **Suite** — the spec becomes an `agentware.eval-suite.v1` document
+   (`<out>/suite.json`): one case per spec case, `context.allowed_tools`
+   from the spec, `system-prompt.md` from the skill's `SKILL.md` with its
+   frontmatter stripped (or the spec's `system_prompt_file`). Suite
+   generation is deterministic: same spec and SKILL.md, byte-identical
+   `suite.json`. `--gen-only` stops here.
+3. **Run** — `agentware-evals --suite suite.json --model-profile PROFILE
+   --out <out>/<side> --jobs 1` runs once per side (`--baseline`,
+   `--target`), passing through `--profiles`, `--repeats`, `--threshold`,
+   `--max-tokens`. The runner is `agentware-evals` on PATH, else
+   `uvx --from haikeilabs-agentware[evals] agentware-evals`, else
+   `--runner CMD`.
+4. **Compare** — per-case diff of the two `benchmark.json` files
+   (`haikei.eval-benchmark.v1`): pass/fail/error/missing per case, with the
+   target's failure reason. Written to `<out>/parity-report.json`
+   (`de-claude.parity/v1`) and summarized on stdout.
+
+Verdict rules (the point of the lane):
+
+- **Policy-deny regressions fail closed.** A spec `deny` case that passed
+  on baseline and fails on target — or any target failure whose reason says
+  a call was denied / disallowed calls were not denied — is a hard
+  regression, regardless of the aggregate.
+- **The aggregate is the bar for everything else.** Per-case scored
+  regressions are reported, but the verdict regresses only when the target
+  suite's pass rate (runs, repeats averaged) drops more than **2 points**
+  below baseline. At baseline or above (and anything within 2 points below)
+  is parity — an improvement never regresses.
+- **Exit 2 is never a regression.** The runner's exit 2 (endpoint
+  unreachable or misconfigured) or a missing `benchmark.json` makes the run
+  **inconclusive** — fix the endpoint and rerun; never read it as a target
+  failure.
+
+Parity exit codes: `0` parity, `1` regression, `2` inconclusive or usage
+error, `3` unexpected failure (bug).
