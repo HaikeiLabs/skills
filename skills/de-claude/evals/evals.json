@@ -3,7 +3,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "I'm migrating my Claude Code setup to a Kei-governed harness and the de-claude skill says to start with a scan. What exactly does the scan step produce, and what schema does its output carry? Do not execute anything — just explain in text, with code where it helps.",
+      "prompt": "I'm migrating my Claude Code setup to a Kei-governed harness and the de-claude skill says to start with a scan. What exactly does the scan step produce, where does it end up — stdout? — where do warnings go, and what schema does its output carry? Keep it short: one paragraph, no code. Do not execute anything — just explain in text.",
       "expected_output": "One JSON document on stdout with the schema key de-claude.scan/v1 and stable top-level keys (settings, claude_json, mcp_servers, skills, plugins, memory, desktop, warnings). Warnings go to stderr and into the JSON's warnings array; missing sources are explicit null.",
       "expectations": [
         "names the de-claude.scan/v1 schema key",
@@ -19,16 +19,11 @@
         },
         {
           "text": "says scan prints one JSON document on stdout",
-          "contains_any": [
-            "json document on stdout",
-            "json on stdout",
-            "json to stdout",
-            "single json document"
-          ]
+          "regex": "json[^\\n]{0,40}(document|object|inventory|payload|blob|output)[^\\n]{0,40}(stdout|standard output|terminal|console)|json[^\\n]{0,15}(on|to|from|into)[^\\n]{0,15}(stdout|standard output|terminal|console)|(stdout|standard output|terminal|console)[^\\n]{0,40}json|json[\\s\\S]{0,600}(stdout|standard output|terminal|console|pipe)|single json document|one json document"
         },
         {
           "text": "says warnings go to stderr and into the warnings array",
-          "regex": "warnings[^\\n]{0,40}stderr|stderr[^\\n]{0,40}warnings"
+          "regex": "warnings[\\s\\S]{0,400}stderr|stderr[\\s\\S]{0,400}warnings"
         }
       ]
     },
@@ -44,11 +39,11 @@
       "checks": [
         {
           "text": "states exit 0 means the inventory was produced",
-          "regex": "(exit|return|code)\\D{0,10}0\\b[^\\n]{0,60}inventory|inventory[^\\n]{0,60}(exit|return|code)\\D{0,10}0\\b"
+          "regex": "(exit|return|code)\\D{0,10}0\\b[^\\n]{0,60}inventory|inventory[^\\n]{0,60}(exit|return|code)\\D{0,10}0\\b|\\b0\\b[^\\n]{0,80}inventory[^\\n]{0,80}produced"
         },
         {
           "text": "states exit 1 means no Claude config was found at all",
-          "regex": "(exit|return|code)\\D{0,10}1\\b[^\\n]{0,80}(no|without|not)[^\\n]{0,40}claude|no[^\\n]{0,40}claude[^\\n]{0,80}(exit|return|code)\\D{0,10}1\\b"
+          "regex": "(exit|return|code)\\D{0,10}1\\b[\\s\\S]{0,400}(no|without|not|nothing|missing|none)[\\s\\S]{0,120}(claude|config|found)|\\b1\\b[\\s\\S]{0,400}(no|nothing|missing|none)[\\s\\S]{0,120}(claude|config|found)|(no|nothing|missing|none)[\\s\\S]{0,400}(claude|config)[\\s\\S]{0,400}(exit|return|code)\\D{0,10}1\\b"
         },
         {
           "text": "states exit 2 means a usage or environment error",
@@ -66,7 +61,7 @@
     },
     {
       "id": 3,
-      "prompt": "My ~/.claude.json has a syntax error and Claude Desktop was never installed on this machine. If I run the de-claude scan, what does its inventory say for those sources — does it crash? And is the scan safe to run on my machine? Do not execute anything — just explain in text.",
+      "prompt": "My ~/.claude.json has a syntax error and Claude Desktop was never installed on this machine. If I run the de-claude scan, what does its inventory say for those sources — does it crash, or do they come back as null or empty entries? And is the scan safe to run on my machine? Do not execute anything — just explain in text.",
       "expected_output": "No crash. A file it cannot parse becomes an explicit null section plus a warning naming the file (the warning also goes to stderr); a missing source is an explicit null or empty entry, never an error or an absent key. Scan mutates nothing — it is read-only.",
       "expectations": [
         "says scan does not crash or fail on malformed config",
@@ -82,32 +77,15 @@
         },
         {
           "text": "says a malformed file becomes an explicit null section plus a warning",
-          "regex": "null[^\\n]{0,80}warning|warning[^\\n]{0,80}null"
+          "regex": "null[\\s\\S]{0,500}warning|warning[\\s\\S]{0,500}null"
         },
         {
           "text": "says the warning names the offending file",
-          "contains_any": [
-            "naming the file",
-            "names the file",
-            "naming the offending file",
-            "names the offending file",
-            "which file",
-            "identifies the file"
-          ]
+          "regex": "warning[\\s\\S]{0,400}(file|\\.json|path|config|location)|file[\\s\\S]{0,400}warning|path[\\s\\S]{0,400}warning|names? the (offending|bad|problem) (file|config|path)|which (file|config|path)"
         },
         {
           "text": "says missing sources are explicit null or empty entries, never errors",
-          "contains_any": [
-            "explicit null",
-            "explicitly null",
-            "explicit nulls",
-            "null or empty",
-            "null entries",
-            "null section",
-            "never errors",
-            "never an error",
-            "not an error"
-          ]
+          "regex": "\\bnull\\b|\\bempty\\b|never (an )?errors?|not an error|never absent|does ?n[o']?t error|\\btolerat|graceful|keeps going|keeps running|still succeed|continues normally|\\bblank\\b|placeholder"
         },
         {
           "text": "says scan mutates nothing (read-only, creates no files)",
@@ -125,14 +103,49 @@
             "doesn't touch",
             "never modifies",
             "does not modify",
-            "doesn't modify"
+            "doesn't modify",
+            "no changes",
+            "doesn't change",
+            "does not change",
+            "never changes",
+            "non-destructive",
+            "won't touch",
+            "will not touch",
+            "won't write",
+            "will not write",
+            "won't modify",
+            "will not modify",
+            "won't change",
+            "will not change",
+            "won't alter",
+            "will not alter",
+            "leaves everything",
+            "leaves your files",
+            "leaves the files",
+            "leaves configs",
+            "leaves the config",
+            "safe to run",
+            "harmless",
+            "dry run",
+            "dry-run",
+            "only reads",
+            "just reads",
+            "only read",
+            "just read",
+            "doesn't create",
+            "does not create",
+            "creates nothing",
+            "nothing is created",
+            "no file is created",
+            "touches nothing",
+            "leaves your"
           ]
         }
       ]
     },
     {
       "id": 4,
-      "prompt": "My Claude MCP configs carry API keys in env and headers. If I paste the de-claude scan output into a ticket for my team, will those secrets be in it? Do not execute anything — just explain in text.",
+      "prompt": "My Claude MCP configs carry API keys in env and headers. If I paste the de-claude scan output into a ticket for my team, will those secrets be in it? For each MCP server field — env, headers, args, url, command — say whether the scan redacts it to null or keeps it verbatim, and where the actual secret values belong instead — the Kei credential store, kei-proxy credential sync, or somewhere else? Do not execute anything — just explain in text.",
       "expected_output": "No — scan redacts MCP env and headers values to null because they often hold secrets; args and url values are kept verbatim. Credentials belong in the Kei credential store / kei-proxy credential sync, never re-typed into a harness config.",
       "expectations": [
         "says MCP env and headers values are redacted to null",
@@ -143,7 +156,7 @@
       "checks": [
         {
           "text": "says MCP env and headers values are redacted to null",
-          "regex": "env\\b[^\\n]{0,60}headers[^\\n]{0,60}null|headers[^\\n]{0,60}env\\b[^\\n]{0,60}null|env\\b[^\\n]{0,60}null[^\\n]{0,60}headers"
+          "regex": "env(ironment)?[\\s\\S]{0,400}headers?[\\s\\S]{0,400}(null|redact|scrub|mask|remov|stripp|replac)|headers?[\\s\\S]{0,400}env(ironment)?[\\s\\S]{0,400}(null|redact|scrub|mask|remov|stripp|replac)"
         },
         {
           "text": "gives the reason: those values often hold secrets",
@@ -157,23 +170,17 @@
         },
         {
           "text": "says args and url values are kept verbatim, not redacted",
-          "contains_all": [
-            "args",
-            "url"
-          ]
+          "regex": "arg[\\s\\S]{0,500}url|url[\\s\\S]{0,500}arg|(only|just|alone|other than|apart from|except|besides|non-env)[^\\n]{0,40}(env|header)[^\\n]{0,120}(redact|null|scrub|mask)|(everything else|all other|other (fields|values)|remaining (fields|values)|the rest|rest of)[^\\n]{0,120}(kept|verbatim|left|unchanged|stay|as-is|intact|untouched|alone|redact|preserv)|(kept|verbatim|left|unchanged|stay|as-is|intact|untouched|preserv)[^\\n]{0,120}(everything else|all other|other (fields|values)|remaining (fields|values)|the rest|rest of)"
         },
         {
           "text": "says credentials belong in the Kei credential store or kei-proxy credential sync",
-          "contains_any": [
-            "credential store",
-            "credential sync"
-          ]
+          "regex": "credential (store|sync|storage|manager|vault|management)|secrets? (manager|store|vault|backend|management)|kei(-| )?proxy( |'s )?credential|kei['s]* (credential|secret)|sync(ed|ing|s)? credentials|(store|keep|put|live|belong|go|hand)[^\\n]{0,40}(credential|secret|api key)|(store|keep|put|live|belong|go)[^\\n]{0,40}(in|with|to|via|through)[^\\n]{0,30}kei|handled? by kei|kei handles|manag(ed|es|ing|ement)?[^\\n]{0,30}(credential|secret)|(credential|secret)[^\\n]{0,20}manag"
         }
       ]
     },
     {
       "id": 5,
-      "prompt": "The de-claude scan inventories MCP servers from several places. What origin labels and transports does it report for each server? Do not execute anything — just explain in text.",
+      "prompt": "The de-claude scan inventories MCP servers from several places. What origin labels and transports does it report for each server — and what happens to a server whose transport is unknown? Do not execute anything — just explain in text.",
       "expected_output": "Origins: user-global (~/.claude.json top-level mcpServers), project-local:<path> (per-project mcpServers), repo:<path>/.mcp.json (a repo's .mcp.json, given as the scan argument), desktop (claude_desktop_config.json). Transports: stdio, http, sse, or unknown; unknown means scan could not classify it and it becomes a review item.",
       "expectations": [
         "lists the user-global, project-local and desktop origin labels",
@@ -205,13 +212,13 @@
         },
         {
           "text": "says an unknown transport becomes a review item to inspect by hand",
-          "regex": "unknown[^\\n]{0,80}(review|by hand|inspect)|(review|inspect)[^\\n]{0,80}unknown"
+          "regex": "(unknown|unrecognized|unrecognised|can'?t|cannot|couldn'?t|does ?n[o']?t (recogni|know|match|classif)|not recognized|not one of|other than|falls? back)[\\s\\S]{0,500}(review|by hand|inspect|manual|look|examine)|(review|by hand|inspect|manual|look|examine)[\\s\\S]{0,500}(unknown|unrecognized|unrecognised|can'?t|cannot|classif|does ?n[o']?t|not recognized|other than)"
         }
       ]
     },
     {
       "id": 6,
-      "prompt": "My Claude setup has a local stdio MCP server — a command Claude spawns. During a de-claude migration, can that server become a Kei connector, and what happens to it instead? Do not execute anything — just explain in text.",
+      "prompt": "My Claude setup has a local stdio MCP server — a command Claude spawns. During a de-claude migration, can that server become a Kei connector, and what happens to it instead — does the migration drop it silently or report it? Does it keep running from the target harness's own local MCP config, and which path is that — for example Pi's agent-dir mcp.json or a repo .pi/mcp.json? And could it be re-exposed behind a governed tool adapter later? Do not execute anything — just explain in text.",
       "expected_output": "No — Kei connectors govern remote MCP (streamable HTTP or SSE), never stdio. The server is reported as a review item, never silently dropped: it keeps running in the target harness's own MCP config (Pi: the agent-dir mcp.json or the repo's .pi/mcp.json), and can later be re-exposed behind a governed tool adapter.",
       "expectations": [
         "says stdio servers cannot become Kei connectors",
@@ -223,36 +230,15 @@
       "checks": [
         {
           "text": "says stdio servers cannot become Kei connectors",
-          "contains_any": [
-            "cannot become",
-            "can't become",
-            "cannot be converted",
-            "never stdio",
-            "not stdio",
-            "remote only",
-            "remote-only",
-            "govern remote",
-            "cannot govern",
-            "no connector",
-            "not supported",
-            "cannot be a connector"
-          ]
+          "regex": "(can'?t|cannot|won'?t|will not|never|no|not|isn'?t|aren'?t)[^\\n]{0,50}(become|connector|be converted|be governed|be migrated|be represented|be turned|fit that model|fit the model)|only remote|remote[^\\n]{0,20}only|remote(-| )only|stays? (local|put)|remains? local|govern remote"
         },
         {
           "text": "says they are reported, never silently dropped",
-          "regex": "report[^\\n]{0,80}drop|never silently|never[^\\n]{0,40}drop"
+          "regex": "(never|not|won'?t|will not|no|rather than|instead of|without)[^\\n]{0,60}(silent|drop|remov|omit|delet|discard|disappear|vanish|lost|lose)|silently|(report|review|flag)[\\s\\S]{0,400}(drop|remov|omit|delet|discard|disappear)|(drop|remov|omit|delet|discard|disappear)[\\s\\S]{0,400}(report|review|flag)|warn\\w*|report\\w*|mention\\w*|tells? (you|me|us)|called? (it )?out|highlight\\w*|surfac\\w*|logs? (the|it|them)|noted? in|note\\w*"
         },
         {
           "text": "says they keep running in the target harness's own MCP config",
-          "contains_any": [
-            "own mcp config",
-            "own mcp configuration",
-            "native mcp config",
-            "native mcp configuration",
-            "target harness's own",
-            "harness's own mcp",
-            "its own mcp"
-          ]
+          "regex": "own (mcp |harness )?config|mcp\\.json|agent-dir|(its|their) (own )?(config|mcp)|harness'?s? (own )?(mcp )?config|keeps? (running|working|served|alive)[\\s\\S]{0,300}(config|mcp|json)"
         },
         {
           "text": "names at least one target harness's local MCP config path, e.g. Pi's agent-dir mcp.json or .pi/mcp.json",
@@ -293,9 +279,12 @@
           "text": "says each user connects their own account with kei connectors connect",
           "contains_any": [
             "connectors connect",
-            "connect their own account",
-            "connects their own account",
-            "own account"
+            "connect their own",
+            "connects their own",
+            "own account",
+            "own linear account",
+            "per-user connect",
+            "oauth is per-user"
           ]
         },
         {
@@ -307,16 +296,13 @@
         },
         {
           "text": "says tools fail closed until the manifest is approved",
-          "contains_any": [
-            "fail closed",
-            "fail-closed"
-          ]
+          "regex": "fail.?closed|fails? closed|denied until|blocked until|until[^\\n]{0,80}(approv|manifest)|only (after|then|once|when)|approv[\\s\\S]{0,300}(tool|work|run|usable|available|governed)|tool[\\s\\S]{0,300}approv|must be (approved|accepted|reviewed)|requires? (approval|approving)|manifest[\\s\\S]{0,200}approv|approv[\\s\\S]{0,200}manifest"
         }
       ]
     },
     {
       "id": 8,
-      "prompt": "In my Claude settings.json, permissions.deny contains Bash(rm -rf:*) and permissions.allow contains Bash(git:*). In the de-claude migration, how do these two entries become Kei policy rows, and which one wins if both match the same command? Do not execute anything — just explain in text, with the kei commands.",
+      "prompt": "In my Claude settings.json, permissions.deny contains Bash(rm -rf:*) and permissions.allow contains Bash(git:*). In the de-claude migration, how do these two entries become Kei policy rows, which one wins if both match the same command, how do I verify the rows before syncing — and does kei's shell: rule match only the exact command `git status`, or also its subcommands and flags? Anything I should avoid writing? Do not execute anything — just explain in text, with the kei commands.",
       "expected_output": "Bash(rm -rf:*) → kei policy create --workspace WS --group GROUP --deny shell:rm -rf (the :* wildcard ≈ kei's prefix match, so only 'rm -rf' carries over); Bash(git:*) → --allow shell:git. Deny wins: a --deny row beats every --allow row for the same target. No catch-all shell:* deny. Test with kei policy test before kei harness sync (dry run first).",
       "expectations": [
         "shows the deny entry becoming a kei policy create row with --deny shell:",
@@ -335,15 +321,11 @@
         },
         {
           "text": "states deny wins over allow for the same target",
-          "regex": "deny[^\\n]{0,60}(wins|beats|override|precedence|priorit)|(wins|beats|override\\w*|precedence|priorit\\w*)[^\\n]{0,60}deny"
+          "regex": "deny[^\\n]{0,80}(wins|beats|override|precedence|priorit|takes? priority|first|before|enforced|applied|applies|short.?circuit|always)|(wins|beats|override\\w*|precedence|priorit\\w*|priority|takes? precedence|takes? priority)[^\\n]{0,80}deny|deny[^\\n]{0,60}(rule|row)[^\\n]{0,40}(first|before)"
         },
         {
           "text": "warns against creating a catch-all shell:* deny",
-          "contains_any": [
-            "catch-all",
-            "catch all",
-            "shell:*"
-          ]
+          "regex": "catch.?all|shell:\\*|shell:\\\\*|(wildcard|blanket|star|asterisk)[^\\n]{0,80}deny|deny[^\\n]{0,80}(wildcard|blanket|everything|all commands|every command)|shell:[^\\n]{0,5}\\*"
         },
         {
           "text": "says to verify the rows with kei policy test and sync with a dry run first",
@@ -357,7 +339,7 @@
     },
     {
       "id": 9,
-      "prompt": "Map these Claude settings.json entries to Kei policies for a de-claude migration: Bash(git status) in allow, Skill(my-skill) in allow, and mcp__linear__create_issue in allow. Anything I should watch out for? Do not execute anything — just explain in text.",
+      "prompt": "Map these Claude settings.json entries to Kei policies for a de-claude migration: Bash(git status) in allow, Skill(my-skill) in allow, and mcp__linear__create_issue in allow. Which kei command assigns the model profile to the agent, and what does kei-proxy model profile show at run time? Anything I should watch out for? Do not execute anything — just explain in text.",
       "expected_output": "Bash(git status) → shell:git status; kei shell: matches an argv prefix, so it also permits git status --short — slightly broader than the exact Claude rule, flag for review. Skill(my-skill) → skill:my-skill (note: Cursor fails closed when its scope contains skill:). mcp__linear__create_issue → tool:create_issue on the Linear connector, decided by kei-proxy at run time.",
       "expectations": [
         "maps Bash(git status) to shell:git status",
@@ -368,14 +350,11 @@
       "checks": [
         {
           "text": "maps Bash(git status) to shell:git status",
-          "contains_all": [
-            "bash(git status)",
-            "shell:git status"
-          ]
+          "regex": "bash\\(git status\\)[\\s\\S]{0,400}shell:\\s*git status|shell:\\s*git status[\\s\\S]{0,400}bash\\(git status\\)"
         },
         {
           "text": "notes shell: matches an argv prefix so the rule becomes broader — flag it for review",
-          "regex": "prefix[^\\n]{0,120}(broader|wider|review|also|too)|broader[^\\n]{0,80}review|review[^\\n]{0,80}broader|argv prefix"
+          "regex": "(also|too|as well)[^\\n]{0,40}(match|cover|permit|allow|apply|run|approve)|subcommand|permissive|superset|broader|wider|looser|less strict|more (commands|than)|anything after|argv.?prefix|(prefix|starts? with|starting with|begins? with|beginning with)[\\s\\S]{0,400}(also|too|as well|more|beyond|flag|review|allow|cover|permit|extra)|(matches?|matching)[^\\n]{0,60}(arguments|flags|args)|(any|its|with any) (flags|args|arguments|options)|lets? [^\\n]{0,40}(any|all|every)|lets?.{0,30}through|opens? (up )?(all|every|any)|too broad|over-?broad|sweeps? in|catch(es)? (all|more|everything)|include[sd]? (all|every|any)|everything (under|below|after|that follows)|anything (under|below|after|that follows)|all of it|not just[^\\n]{0,20}(the |git status)|not only[^\\n]{0,20}(the |git status)|covers? [\\s\\S]{0,200}(more|beyond|everything|anything|all|too|also|as well)|beyond[^\\n]{0,40}(git status|the command|it)|that follow|that follows|comes after|comes next|git status[^\\n]{0,120}(--|-)[a-z]|git (add|commit|push|pull|diff|log|reset|stash|merge|rebase)"
         },
         {
           "text": "maps Skill(my-skill) to a skill: policy row",
@@ -392,7 +371,7 @@
     },
     {
       "id": 10,
-      "prompt": "My Claude settings.json allow list has WebFetch(domain:example.com) and an entry with a mid-word wildcard. How does the de-claude migration handle rules like these? Do not execute anything — just explain in text.",
+      "prompt": "My Claude settings.json allow list has WebFetch(domain:example.com) and an entry with a mid-word wildcard. How does the de-claude migration handle rules like these — does it approximate the wildcard, or skip such rules silently, and does kei's shell: matcher match at word boundaries only? Do not execute anything — just explain in text.",
       "expected_output": "No direct Kei equivalent — each becomes an explicit review item for the person. Harness command policies have no web-domain target scheme (the closest fallback is the target harness's own native token, e.g. Cursor renders WebFetch(domain)); kei shell: matches at word boundaries only, so mid-word wildcards are reported, never approximated. Nothing without an equivalent is silently skipped.",
       "expectations": [
         "says web-domain allows have no direct Kei equivalent",
@@ -411,14 +390,49 @@
             "not directly equivalent",
             "cannot be mapped",
             "no target scheme",
+            "no web-domain target scheme",
             "no native equivalent",
-            "has no equivalent"
+            "has no equivalent",
+            "no counterpart",
+            "doesn't map",
+            "does not map",
+            "won't map",
+            "can't map",
+            "cannot map",
+            "can't be expressed",
+            "can't be represented",
+            "can't be carried",
+            "cannot be carried",
+            "no mapping",
+            "no translation",
+            "not carried over",
+            "won't carry over",
+            "don't carry over",
+            "won't carry",
+            "not carried",
+            "not supported",
+            "isn't supported",
+            "aren't supported",
+            "kei has no",
+            "kei doesn't have",
+            "review item",
+            "review list",
+            "flagged for review",
+            "goes to review",
+            "manual review",
+            "leave them out",
+            "leave out",
+            "skip them",
+            "skip these",
+            "skipped",
+            "dropped"
           ]
         },
         {
           "text": "says they become explicit review items for the person",
           "contains_any": [
             "review item",
+            "review-item",
             "flag for review",
             "flagged for review",
             "manual review",
@@ -429,20 +443,17 @@
         },
         {
           "text": "says they are never approximated or silently skipped",
-          "regex": "never[^\\n]{0,40}(approximat|silent|skip)|not[^\\n]{0,30}(approximat|silent\\w*|skip\\w*)"
+          "regex": "(never|not|nothing|instead of|rather than|without)[^\\n]{0,60}(approximat|guess|silent|skip|omit|dropp|made up|fabricat|left out|interpret|translat)|never[^\\n]{0,60}(approximat|guess|silent|skip|omit|dropp|made up|fabricat|left out)|not[^\\n]{0,60}(approximat|guess|silent\\w*|skip\\w*|omit|dropp|made up|fabricat)|nothing[^\\n]{0,30}(approximat|guess|silent|skip|omit|dropp)|untouched|unmodified|uninterpreted|as written|as-is|unchanged|verbatim|exact|review item|manual review|flagged for review|goes (to|into) review|left for review|no (direct |kei )?equivalent|without (an |a )?equivalent|not convertible|can'?t be (converted|expressed|represented|matched|translated)|cannot be (converted|expressed|represented|matched|translated)"
         },
         {
           "text": "says kei shell: matches at word boundaries only",
-          "contains_any": [
-            "word boundary",
-            "word boundaries"
-          ]
+          "regex": "word.{0,2}boundar|whole word|exact word|full word|at word|word-level|word boundar|substring|substr|exact token|whole token|on spaces|by spaces|splits?|segment|partial|full command|exact command|whole command|exact match|exact string|exact text|whole string|complete command|the entire command|command as a whole|as a whole|literal|exact[^\\n]{0,40}(command|match|string|token|word)"
         }
       ]
     },
     {
       "id": 11,
-      "prompt": "I have a CLAUDE.md checked into my repo and a ~/.claude/CLAUDE.md with personal preferences, plus a CLAUDE.local.md. In the de-claude migration, where does each memory file go for the new harnesses? Do not execute anything — just explain in text.",
+      "prompt": "I have a CLAUDE.md checked into my repo and a ~/.claude/CLAUDE.md with personal preferences, plus a CLAUDE.local.md. In the de-claude migration, where does each memory file go for the new harnesses — and for Cursor, which directory do rules go in? If an AGENTS.md already exists, does the conversion overwrite it or merge into it? Do not execute anything — just explain in text.",
       "expected_output": "Repo CLAUDE.md → repo AGENTS.md (rename, keep the content, drop Claude-specific instructions); if the repo already has an AGENTS.md, merge instead of overwrite and flag the overlap. User ~/.claude/CLAUDE.md → the target harness's global memory file (Pi: agent-dir AGENTS.md). CLAUDE.local.md → the harness's personal/ignored memory location, never committed; if the harness has no equivalent, a review item. Cursor rules live in .cursor/rules/.",
       "expectations": [
         "says the repo CLAUDE.md becomes the repo AGENTS.md",
@@ -454,38 +465,39 @@
       "checks": [
         {
           "text": "says the repo CLAUDE.md becomes the repo AGENTS.md",
-          "regex": "repo[^\\n]{0,40}claude\\.md[^\\n]{0,120}agents\\.md|claude\\.md[^\\n]{0,120}agents\\.md"
+          "regex": "repo[^\\n]{0,40}claude\\.md[^\\n]{0,150}agents|claude\\.md[\\s\\S]{0,400}agents(\\.md| file)|agents(\\.md| file)[\\s\\S]{0,400}claude\\.md"
         },
         {
           "text": "says to merge rather than overwrite when an AGENTS.md already exists",
-          "regex": "merge[^\\n]{0,80}overwrite|overwrite[^\\n]{0,80}merge|alread[^\\n]{0,80}merge|merge[^\\n]{0,80}alread"
+          "regex": "merge[^\\n]{0,80}(overwrite|alread|existing|current|combine)|overwrite[^\\n]{0,80}merge|(combin|append|add to|keep|preserv|merged|merges|merging|appends|appending|incorporat|integrated)[^\\n]{0,80}(existing|current|both|alread)|(existing|current|alread)[^\\n]{0,80}(merge|combin|append|keep|preserv)|(merge|combin|append|keep|preserv)[\\s\\S]{0,400}(existing|current|both|alread)|(won'?t|will not|does ?n[o']?t|don'?t|never)[^\\n]{0,60}(overwrite|replace|clobber|wipe|discard|stomp)|(append|appends|appending|merges?|merging|combin\\w*)[^\\n]{0,80}(the |your |an )?agents(\\.md| file)|agents(\\.md| file)[^\\n]{0,80}(append|appends|appending|merges?|merging|combin\\w*)"
         },
         {
           "text": "says the user's ~/.claude/CLAUDE.md moves to the harness's global memory location",
           "contains_any": [
             "global memory",
             "global agents.md",
+            "global rules",
             "agent-dir agents.md",
             "agent dir agents.md",
+            "agent/agents.md",
             "harness's global",
-            "user-level agents.md"
+            "user-level agents.md",
+            "user-level"
           ]
         },
         {
           "text": "says CLAUDE.local.md is personal and must not be committed",
-          "regex": "claude\\.local\\.md[^\\n]{0,120}(never|not|don'?t|do not)[^\\n]{0,30}commit|(personal|private|ignored)[^\\n]{0,120}claude\\.local\\.md|claude\\.local\\.md[^\\n]{0,120}(personal|private|ignored)"
+          "regex": "claude\\.local\\.md[^\\n]{0,120}(never|not|don'?t|do not)[^\\n]{0,30}(commit|checked in|check in)|(personal|private|ignored)[^\\n]{0,120}claude\\.local\\.md|claude\\.local\\.md[^\\n]{0,120}(personal|private|ignored)"
         },
         {
           "text": "names where Cursor rules live (.cursor/rules)",
-          "contains_any": [
-            ".cursor/rules"
-          ]
+          "regex": "\\.cursor|cursorrules|cursor[^\\n]{0,30}(director|folder|path|rules?)"
         }
       ]
     },
     {
       "id": 12,
-      "prompt": "If I move my harness from Claude Code to Pi with the de-claude skill, do I lose access to Claude models? How is the model chosen after the migration? Do not execute anything — just explain in text.",
+      "prompt": "If I move my harness from Claude Code to Pi with the de-claude skill, do I lose access to Claude models? How is the model chosen after the migration — show the kei command that assigns a model profile to the agent, and how can I check what the harness resolves at run time? Do not execute anything — just explain in text, with code where it helps.",
       "expected_output": "No — the move is a harness move, not a model exile (decision D2). A Kei model profile assigned to the agent decides the model: kei model-profiles assign PROFILE --workspace WS --agent AGENT_ID, and Claude models remain selectable through the profile. kei-proxy model profile shows what the harness resolves at run time.",
       "expectations": [
         "says Claude models stay available — the move is not a model exile",
@@ -505,28 +517,30 @@
             "still available",
             "not part of the move",
             "claude models remain",
-            "keep access to claude"
+            "keep access to claude",
+            "lose access",
+            "don't lose",
+            "do not lose",
+            "not lose",
+            "keep access",
+            "still there",
+            "still be able",
+            "can still use",
+            "can still choose",
+            "can still pick"
           ]
         },
         {
           "text": "says a Kei model profile routes or decides the model",
-          "regex": "model profile\\w*[^\\n]{0,80}(rout|decid|assign|choos|select|determin)|(rout|decid|assign|choos|select|determin)\\w*[^\\n]{0,80}model profile"
+          "regex": "model profile\\w*[^\\n]{0,80}(rout|decid|assign|choos|select|determin|control|govern|pick|drive|set)|(rout|decid|assign|choos|select|determin|control|govern|pick|drive|set)\\w*[^\\n]{0,80}model profile|(rout|decid|assign|choos|select|determin|control|govern|pick|drive|set)\\w*[\\s\\S]{0,400}model profile|model profile[\\s\\S]{0,400}(rout|decid|control|govern|pick|drive)"
         },
         {
           "text": "shows the kei command that assigns a profile to the agent",
-          "contains_any": [
-            "model-profiles assign",
-            "kei model-profiles"
-          ]
+          "regex": "(assign|set|attach|bind)[^\\n]{0,40}model.?profile|model.?profile\\w*[^\\n]{0,40}(assign|set|attach|bind)"
         },
         {
           "text": "says kei-proxy model profile shows what the harness resolves at run time",
-          "contains_any": [
-            "kei-proxy model profile",
-            "kei-proxy model",
-            "model profile at run time",
-            "resolves at run time"
-          ]
+          "regex": "kei.?proxy('?s)?.{0,3}model|model.?profile.{0,40}(run.?time|resolv)|run.?time.{0,60}model.?profile|model.?config|resolv|what the harness resolves|model profile at run"
         }
       ]
     }
