@@ -3,8 +3,9 @@
 How each piece of a Claude setup (Claude Code, Claude Desktop) maps onto the
 Kei-governed harnesses — Codex, OpenCode, Cursor CLI, and Pi. `scan`
 inventories the Claude side; these tables say what each inventoried item
-becomes. The converters in later layers of this skill implement these
-tables; until then, apply them by hand.
+becomes. `scripts/de-claude.sh convert` implements them as code
+(`de-claude.plan/v1`) — read the tables as the reference for the mapping
+and for the review items the converter reports.
 
 How to read this file:
 

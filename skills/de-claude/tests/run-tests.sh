@@ -378,7 +378,7 @@ assert_json "convert plan: bare Bash allow and deny reviewed" "$PLAN" \
   'any("blanket shell allow" in r["reason"]
        and r["value"] == {"claude": "Bash", "access": "allow"}
        for r in d["review"] if r["area"] == "policies")
-   and any("decision D1" in r["reason"] and r["value"] == {"claude": "Bash", "access": "deny"}
+   and any("catch-all shell deny" in r["reason"] and r["value"] == {"claude": "Bash", "access": "deny"}
            for r in d["review"] if r["area"] == "policies")'
 assert_json "convert plan: mid-word wildcard reviewed" "$PLAN" \
   'any("word boundaries" in r["reason"]
@@ -596,18 +596,19 @@ check_eq "parity --init twice: refuses to overwrite (exit 2)" "2" "$rc"
 rc=$(run_parity "$WORK/init3.out" "$WORK/init3.err" "$INIT_SKILL" --gen-only --out "$WORK/init-gen")
 check_eq "parity --init: starter spec generates a suite" "0" "$rc"
 
-# D4: a skill that keeps evals/evals.json gets a warning (spec is still required)
+# A skill that keeps evals/evals.json gets a warning (spec is still required):
+# HaikeiLabs skills have their own eval process, parity is for user-setup skills.
 D4_SKILL="$WORK/skill-d4"
 mkdir -p "$D4_SKILL/evals"
 cp "$PARITY_SKILL/SKILL.md" "$D4_SKILL/SKILL.md"
 cp "$PARITY_SKILL/evals/parity-spec.json" "$D4_SKILL/evals/parity-spec.json"
 printf '{"skill_name": "parity-skill-sample", "evals": []}' >"$D4_SKILL/evals/evals.json"
 rc=$(run_parity "$WORK/d4.out" "$WORK/d4.err" "$D4_SKILL" --gen-only --out "$WORK/d4-gen")
-check_eq "parity D4: gen-only still exit 0" "0" "$rc"
-if grep -q "decision D4" "$WORK/d4.err"; then
-  ok "parity D4: warning present"
+check_eq "parity evals.json warning: gen-only still exit 0" "0" "$rc"
+if grep -q "own eval process" "$WORK/d4.err"; then
+  ok "parity evals.json warning: warning present"
 else
-  ko "parity D4: warning present (got: $(cat "$WORK/d4.err"))"
+  ko "parity evals.json warning: warning present (got: $(cat "$WORK/d4.err"))"
 fi
 
 # --- 12. parity: spec validation -------------------------------------------------

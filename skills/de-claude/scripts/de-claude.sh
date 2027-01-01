@@ -99,7 +99,7 @@ harness. Builds an agentware.eval-suite.v1 suite from the skill's parity spec
 (SKILL_DIR/evals/parity-spec.json, or --spec FILE; --init writes a starter),
 then runs it with agentware-evals against a baseline and a target model
 profile and compares per case. HaikeiLabs skills keep their own eval process
-instead (decision D4); parity targets user-setup skills that move between
+instead; parity targets user-setup skills that move between
 harnesses.
 
   --baseline PROFILE   model profile the skill worked on (e.g. glm-5.3-flash)
@@ -686,8 +686,8 @@ DENY_WINS_NOTE = (
     "deny wins: for the same target, kei applies --deny over --allow"
 )
 NO_CATCH_ALL_NOTE = (
-    "no catch-all shell:* deny row is ever emitted (plan decision D1: a "
-    "blanket shell deny would block every Bash call for everyone)"
+    "no catch-all shell:* deny row is ever emitted: a blanket shell deny "
+    "would block every Bash call for everyone"
 )
 EXACT_BROADENS_NOTE = (
     "a Claude exact-match Bash rule maps to a kei shell: prefix match, which "
@@ -793,9 +793,9 @@ def main():
     def catch_all_review(access, source, claude_entry):
         if access == "deny":
             reason = (
-                "catch-all shell deny: blocked by plan decision D1 — no catch-all "
-                "shell:* deny row is ever emitted; inspect by hand if you really "
-                "want every Bash call blocked for the group"
+                "catch-all shell deny: no catch-all shell:* deny row is ever "
+                "emitted — a blanket deny would block every Bash call for "
+                "everyone; inspect by hand if you really want that"
             )
         else:
             reason = (
@@ -2011,7 +2011,7 @@ def main():
         warn(
             warnings,
             "this skill has evals/evals.json: HaikeiLabs skills keep their own eval "
-            "process (decision D4); parity targets user-setup skills that move between "
+            "process; parity targets user-setup skills that move between "
             "harnesses",
         )
 
