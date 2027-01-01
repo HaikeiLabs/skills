@@ -1152,11 +1152,12 @@ def main():
             notes = [
                 "shared dir ~/.agents/skills serves Codex, OpenCode and Pi "
                 "(mappings.md §4); Claude keeps reading ~/.claude/skills until it is "
-                "retired",
+                "retired; OpenCode reads the shared dir too, but its native "
+                "~/.config/opencode/skills takes precedence — clear stale copies "
+                "there or they shadow the migrated skill",
                 "plan-only links for harnesses that do not read the shared dir: "
-                "opencode: `ln -sfn %s ~/.config/opencode/skills/%s`; cursor: "
-                "`ln -sfn %s ~/.cursor/skills/%s`"
-                % (shlex.quote(target), name, shlex.quote(target), name),
+                "cursor: `ln -sfn %s ~/.cursor/skills/%s`"
+                % (shlex.quote(target), name),
             ]
             actions.append(
                 {

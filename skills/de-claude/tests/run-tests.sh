@@ -368,7 +368,14 @@ assert_json "convert plan: skill install action" "$PLAN" \
   'next(a for a in d["actions"] if a["id"] == "skill-001")["target"]
        == "/home/alice/.agents/skills/foo"
    and next(a for a in d["actions"] if a["id"] == "skill-001")["command"]
-       == "cp -R -p /home/alice/.claude/skills/foo /home/alice/.agents/skills/foo"'
+       == "cp -R -p /home/alice/.claude/skills/foo /home/alice/.agents/skills/foo"
+   and not any("ln -sfn" in n and "opencode" in n
+               for n in next(a for a in d["actions"] if a["id"] == "skill-001")["notes"])
+   and any("ln -sfn" in n and "cursor" in n
+           for n in next(a for a in d["actions"] if a["id"] == "skill-001")["notes"])'
+assert_json "convert plan: skill install note says OpenCode reads the shared dir" "$PLAN" \
+  'any("serves Codex, OpenCode and Pi" in n
+       for n in next(a for a in d["actions"] if a["id"] == "skill-001")["notes"])'
 
 assert_json "convert plan: file-tool allow is a review item" "$PLAN" \
   'any("allow Read by default" in r["reason"]

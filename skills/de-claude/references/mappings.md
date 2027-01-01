@@ -183,16 +183,22 @@ plugins state (`~/.claude/plugins/config.json` → `repositories`,
 |---|---|---|
 | Claude Code | `.claude/skills/` | `~/.claude/skills/` |
 | Codex | `.agents/skills/` | `~/.agents/skills/` (older builds: `~/.codex/skills/`) |
-| OpenCode | `.opencode/skills/` | `~/.config/opencode/skills/` |
+| OpenCode | `.opencode/skills/` | `~/.agents/skills/` (compatibility) and `~/.config/opencode/skills/` |
 | Pi | `.pi/skills/` | `~/.pi/agent/skills/` or the shared `~/.agents/skills/` |
 | Cursor | — | `~/.cursor/skills/` |
 
 Migration rules:
 
 - **One copy, many harnesses.** Move user skills into `~/.agents/skills/`
-  (serves Codex, OpenCode and Pi); add per-harness links only where a
-  harness cannot see the shared dir. Claude reads `~/.claude/skills/` —
-  during a staged migration, link rather than move until Claude is retired.
+  (serves Codex, OpenCode and Pi; OpenCode's skills docs list the shared
+  dir as a global compatibility source alongside its native
+  `~/.config/opencode/skills`, plus `~/.claude/skills`). Add per-harness
+  links only where a harness cannot see the shared dir. Claude reads
+  `~/.claude/skills/` — during a staged migration, link rather than move
+  until Claude is retired. OpenCode precedence: `~/.config/opencode/skills`
+  (and project `.opencode/skills/`) beats the shared dir, so a stale copy
+  there shadows the migrated skill — clear it.
+  Source: https://opencode.ai/docs/skills/ (Discovery and Precedence).
 - **The Haikei plugin replaces itself.** The HaikeiLabs skills ship as a
   plugin with per-harness install paths (`../kei-harness-setup/SKILL.md`):
   Claude `/plugin marketplace add HaikeiLabs/skills`, Codex
@@ -215,7 +221,7 @@ Where each migrated piece lands, and how the new harness reaches Kei:
 | Native config | `~/.claude/settings.json` | `~/.codex/config.toml` `TODO(verify)` | `opencode.json` | `~/.cursor/cli-config.json` | agent dir `~/.pi/agent` (`PI_CODING_AGENT_DIR`), `.pi/settings.json` |
 | Command policies (synced) | `permissions.allow/deny` | `~/.codex/rules/kei.rules` (`prefix_rule`; Kei-owned file, `default.rules` untouched) | `permission.bash` (+ `OPENCODE_CONFIG_DIR`) | `permissions` with `Shell`/`Read`/`Write`/`WebFetch(domain)`/`Mcp` tokens; deny beats allow; fails closed on `skill:` | extension decides at call time; sync renders nothing |
 | Policies render | `shell:`, `skill:` | `shell:` | `shell:`, `skill:`, `path:` | native tokens | `shell:` evaluated by the kei-lime-pi extension |
-| Skills dir | `~/.claude/skills/` | `~/.agents/skills/` | `~/.config/opencode/skills/` | `~/.cursor/skills/` | `~/.pi/agent/skills/` / `~/.agents/skills/` |
+| Skills dir | `~/.claude/skills/` | `~/.agents/skills/` | `~/.agents/skills/` (compat) + `~/.config/opencode/skills/` (higher precedence) | `~/.cursor/skills/` | `~/.pi/agent/skills/` / `~/.agents/skills/` |
 | Memory / rules | `~/.claude/CLAUDE.md` | `AGENTS.md` (global path `TODO(verify)`) | `AGENTS.md` (global path `TODO(verify)`) | `.cursor/rules/` `TODO(verify)` | `AGENTS.md` (agent dir + project + parents), `AGENTS.override.md` |
 | MCP config | being migrated away | `TODO(verify)` | `TODO(verify)` | `TODO(verify)` | agent-dir `mcp.json`, repo `.pi/mcp.json` (verified) |
 

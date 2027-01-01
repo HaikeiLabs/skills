@@ -29,6 +29,11 @@ harness move, not a model exile.
   Replace `<agent>` with your harness ID: `claude-code`, `codex`,
   `cursor`, `opencode`, or `pi`.
 
+  Run it from your **home folder** (`cd ~` first): `npx skills add`
+  installs into `./.agents/skills` of the current directory — from home
+  that is the shared `~/.agents/skills`, which Codex, OpenCode and Pi
+  read (per `references/mappings.md` §4).
+
 What works without the kei CLI: `scan` (read-only inventory) and
 `convert` in plan mode (the plan is JSON output; it calls nothing). The
 kei CLI is required for `convert --write --policies` and
