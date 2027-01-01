@@ -9,10 +9,10 @@ Move a person's agent setup off the Claude harness (Claude Code, Claude
 Desktop) onto a Kei-governed harness — Codex, OpenCode, Cursor CLI, or Pi —
 without losing permissions, MCP servers, memory, or skills. Permissions
 become Kei policies: one source of truth, synced into whichever native
-permission format each harness renders (plan decision D1: no parallel native
+permission format each harness renders (no parallel native
 permission lists). Models are not part of the move: a Kei model profile
-routes the model, and Claude models remain selectable through it (decision
-D2 — this is a harness move, not a model exile).
+routes the model, and Claude models remain selectable through it — a
+harness move, not a model exile.
 
 ## The migration flow
 
@@ -24,7 +24,7 @@ D2 — this is a harness move, not a model exile).
 | 4. Verify | Deny rows enforced, connectors approved, eval parity for user-authored skills | the verify checklist in `references/mappings.md` |
 
 This release ships **scan** and the mapping tables. Converters and the
-verify/eval tooling arrive in later layers of plan P-0013; until then,
+verify/eval tooling arrive in later layers of this skill; until then,
 apply the mapping tables by hand with the kei commands shown in them.
 
 ## Scan
@@ -128,7 +128,7 @@ touches the real `~/.claude` directory.
   against the Claude Code docs before writing converters.
 - This release does not write any config: the `convert` and `verify`
   steps run by hand through `references/mappings.md` until later layers of
-  plan P-0013 land. The evals in `evals/evals.json` check the guidance in
+this skill land. The evals in `evals/evals.json` check the guidance in
   this skill (deterministic string/regex checks, no LLM grader); the scan
   script itself is covered by `tests/run-tests.sh`.
 - Kei-governed MCP connectors cover remote servers only; local `stdio`

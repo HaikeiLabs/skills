@@ -3,10 +3,8 @@
 How each piece of a Claude setup (Claude Code, Claude Desktop) maps onto the
 Kei-governed harnesses — Codex, OpenCode, Cursor CLI, and Pi. `scan`
 inventories the Claude side; these tables say what each inventoried item
-becomes. The `convert` subcommand of `scripts/de-claude.sh` implements these
-tables as a migration plan (`de-claude.plan/v1`, [§7](#7-migration-plan-schema-de-claudeplanv1));
-anything the tables cannot decide safely comes back as a review item in the
-plan, and until a decision lands, apply the table by hand.
+becomes. The converters in later layers of this skill implement these
+tables; until then, apply them by hand.
 
 How to read this file:
 
@@ -20,7 +18,7 @@ How to read this file:
   could not be confirmed against a checked-in source when this table was
   written. Verify it before relying on it; never guess past it.
 - **Report, never drop.** An entry that has no Kei equivalent is surfaced to
-  the user as a review item, never silently skipped (plan decision W1b).
+  the user as a review item, never silently skipped.
 
 Claude-side file shapes below were confirmed by inspecting live configs:
 `~/.claude/settings.json` (`permissions.allow`, `permissions.deny`,
@@ -35,8 +33,8 @@ Claude-side file shapes below were confirmed by inspecting live configs:
 
 ## 1. Permissions: `settings.json` rules → kei policy rows
 
-Kei policy is the single permission layer after migration (plan decision D1:
-zero native permission duplication in the target harness). Two layers exist
+Kei policy is the single permission layer after migration: zero native
+permission duplication in the target harness. Two layers exist
 (`../kei-harness-policy/SKILL.md`):
 
 1. **Tool-call policies** — decided at run time by kei-proxy
@@ -92,14 +90,6 @@ Sequence that keeps D1 honest:
 5. Remove the rows from `~/.claude/settings.json` last, when the Claude
    harness itself is retired.
 
-Converter decisions that keep this table honest (the plan encodes them; see
-§7): `allow` rows on file tools (`Read`/`Edit`/`Write`) are **not** converted
-— harnesses allow file tools by default, and a command-policy row would be a
-native permission duplication (D1); `deny` rows on file tools become
-`path:` rows with the OpenCode-only caveat above; bare tool rules
-(`Bash`, `Read`, `Skill` with no specifier) and catch-alls (`Bash(:*)`) are
-review items, never rows; every deny row carries the deny-wins note.
-
 ## 2. MCP servers → kei connectors
 
 Sources scan inventories, each labeled with an `origin`:
@@ -147,12 +137,6 @@ Notes:
   Scan redacts them (`null`) and so does this table: credentials belong in
   the Kei credential store / kei-proxy credential sync
   (`../kei-runtime-setup/SKILL.md`), never re-typed into a harness config.
-  A remote server whose config carries `headers`/`env` keys is therefore
-  **plan-only** in the converter (review item): create it per user instead —
-  `kei connectors create --account-model per_user` for account-scoped
-  providers, or create the MCP connector and run
-  `kei connectors connect <connector-id>` for the per-user OAuth flow
-  (`../kei-mcp-connectors/SKILL.md`).
 
 ## 3. Memory: CLAUDE.md → AGENTS.md and per-harness rules
 
@@ -165,7 +149,7 @@ Claude memory sources scan inventories under `memory`:
 | `<repo>/CLAUDE.local.md` | project memory, personal (`TODO(verify)`: current Claude Code form) |
 | Claude Desktop on-disk memory | none found on disk beyond the config file; the Desktop `memory/` dir scan checks for was absent. `TODO(verify)` whether Desktop exposes a documented on-disk memory file. |
 
-Targets, in preference order (plan decision W1d: preserve content, dedupe
+Targets, in preference order (preserve content, dedupe
 overlap, one shared file where possible):
 
 | Target harness | Where memory lives | Status |
@@ -252,7 +236,7 @@ kei-proxy listens on an owner-only Unix socket, `KEI_RUNTIME_SOCKET_PATH`
 (macOS default under `$TMPDIR`, Linux `/run/kei-proxy/runtime.sock`).
 Pi's adapter details: `../kei-pi-setup/SKILL.md`.
 
-**Models are not part of the move** (plan decision D2): a Kei model profile
+**Models are not part of the move**: a Kei model profile
 assigned to the agent decides the model, and Claude models remain available
 through it:
 
@@ -269,8 +253,8 @@ Details and failure modes: `../kei-model-profiles/SKILL.md`.
 go to stderr and into `warnings`). Exit codes: `0` inventory, `1` no Claude
 config found at all, `2` usage/environment error. Scan mutates nothing and
 redacts MCP `env` / `headers` values to `null` (they often hold secrets;
-`args` and `url` values are kept verbatim). The normative copy of this
-schema is captured as a wiki `contract_change` linked to plan P-0013.
+`args` and `url` values are kept verbatim). This schema section is the
+normative copy.
 
 | Key | Shape | Notes |
 |---|---|---|
@@ -292,8 +276,6 @@ JSON file becomes `null` for its section plus a warning naming the file.
 `mcp_servers.origins`: `user-global`, `project-local:<path>`,
 `repo:<path>/.mcp.json`, `desktop`.
 
----
-
 ## 7. Migration plan schema (`de-claude.plan/v1`)
 
 `scripts/de-claude.sh convert [SCAN_FILE|-]` turns a `de-claude.scan/v1`
@@ -313,15 +295,15 @@ trail), `workspace`, `group`, `summary`, `notes`, `actions`, `review`,
   `skill_install`), `source` (the scan location it came from), `target`,
   `value` (the payload), `command` (the exact kei/shell command `--write`
   runs, or the `cp` it performs) and `notes`.
-- **`review[]`** — items the plan refuses to decide: catch-all shell rules
-  (D1), mid-word Bash wildcards, bare tool rules, web rules, `unknown`
-  transports, stdio servers (report, never drop — W1b), credential-bearing
+- **`review[]`** — items the plan refuses to decide: catch-all shell rules,
+  mid-word Bash wildcards, bare tool rules, web rules, `unknown`
+  transports, stdio servers (report, never drop), credential-bearing
   remote servers (plan-only + per-user pointer), memory conflicts, skills
   without `SKILL.md`, plugins, `CLAUDE.local.md` and Desktop memory. Each
   has `id`, `area`, `source`, `reason`, `value`, `suggestion`.
 - **`summary`** — action and review counts per area.
 - **`notes[]`** — plan-level semantics: deny wins over allow; no catch-all
-  `shell:*` deny (D1); exact-match Bash rules broaden to `shell:` prefix
+  `shell:*` deny; exact-match Bash rules broaden to `shell:` prefix
   matches; stdio servers are never dropped.
 
 `--write` executes the plan and needs at least one area flag
@@ -345,8 +327,8 @@ A user-authored skill that moves from Claude to a Kei-governed harness must
 keep working on the harness's model profile. `scripts/de-claude.sh parity
 SKILL_DIR` proves it with deterministic evals — no LLM grader
 (`../test-agents/SKILL.md` for the assertion vocabulary). It is the parity
-lane only: HaikeiLabs skills keep their own `evals/evals.json` process
-(decision D4; parity warns when it sees one).
+lane only: HaikeiLabs skills keep their own `evals/evals.json` process;
+parity warns when it sees one.
 
 Flow:
 

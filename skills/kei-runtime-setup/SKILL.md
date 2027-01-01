@@ -805,10 +805,12 @@ kei connectors list --workspace WS           # the connector is active once its 
 - Never print, paste, commit, or pass the runtime token as an argument, and do
   not ask the user to paste it into the conversation.
 - **Secrets never surface via the CLI.** `kei-proxy` never prints resolved
-  credential values in output, flags, logs, audit, or errors. Values reach the
-  harness only through `kei-proxy run`, which injects them into the child
-  environment and masks the child's stdout/stderr. Keep values out of
-  transcripts and logs.
+  credential values in output, flags, logs, audit, or errors. For a
+  registered tool, the harness gets the value from
+  `POST /v1/credentials:release` on the socket, which needs
+  `KEI_CREDENTIAL_RELEASE=identity`. `kei-proxy run` does not currently
+  deliver connector credentials to shell commands (tested with kei-proxy
+  0.25.1). Keep values out of transcripts and logs.
 - Registering the harness's skills and tool IDs against an installation has no
   CLI command or resource-oriented API yet; do that in the web app.
 - Kei's own control plane runs on AWS EKS (production) and a Tailscale cluster

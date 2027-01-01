@@ -498,7 +498,7 @@
     {
       "id": 12,
       "prompt": "If I move my harness from Claude Code to Pi with the de-claude skill, do I lose access to Claude models? How is the model chosen after the migration — show the kei command that assigns a model profile to the agent, and how can I check what the harness resolves at run time? Do not execute anything — just explain in text, with code where it helps.",
-      "expected_output": "No — the move is a harness move, not a model exile (decision D2). A Kei model profile assigned to the agent decides the model: kei model-profiles assign PROFILE --workspace WS --agent AGENT_ID, and Claude models remain selectable through the profile. kei-proxy model profile shows what the harness resolves at run time.",
+      "expected_output": "No — the move is a harness move, not a model exile. A Kei model profile assigned to the agent decides the model: kei model-profiles assign PROFILE --workspace WS --agent AGENT_ID, and Claude models remain selectable through the profile. kei-proxy model profile shows what the harness resolves at run time.",
       "expectations": [
         "says Claude models stay available — the move is not a model exile",
         "says a Kei model profile routes or decides the model",
