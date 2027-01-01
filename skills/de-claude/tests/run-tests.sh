@@ -692,6 +692,59 @@ rc=$(run_parity "$WORK/cmp-missing.out" "$WORK/cmp-missing.err" \
   --compare "$HERE/fixtures/bench-baseline.json" "$WORK/nope.json" --out "$WORK/cmp-missing")
 check_eq "parity compare missing benchmark: inconclusive (exit 2)" "2" "$rc"
 
+# A stale <side>/benchmark.json left by an earlier run must never be compared:
+# a runner that exits 2 (endpoint unreachable) writes nothing, so the old
+# matching benchmarks would fake a parity verdict. Expect exit 2.
+FAKE_RUNNER="$WORK/fake-runner-exit2.sh"
+printf '#!/bin/sh\nexit 2\n' >"$FAKE_RUNNER"
+chmod +x "$FAKE_RUNNER"
+STALE_OUT="$WORK/stale"
+rc=$(run_parity "$WORK/stale-gen.out" "$WORK/stale-gen.err" "$PARITY_SKILL" \
+  --gen-only --out "$STALE_OUT")
+check_eq "parity stale: gen-only exit 0" "0" "$rc"
+python3 - "$STALE_OUT" <<'PYEOF'
+import json
+import os
+import sys
+
+out = sys.argv[1]
+suite = json.load(open(os.path.join(out, "suite.json")))
+bench = {
+    "schema": "haikei.eval-benchmark.v1",
+    "model_profile": "stale",
+    "results": [{
+        "suite": suite["suite"],
+        "pass_rate": 1.0,
+        "total": 3,
+        "passed": 3,
+        "cases": [{"id": c["id"], "passed": True, "reason": ""} for c in suite["cases"]],
+    }],
+}
+for side in ("baseline", "target"):
+    os.makedirs(os.path.join(out, side), exist_ok=True)
+    with open(os.path.join(out, side, "benchmark.json"), "w") as fh:
+        json.dump(bench, fh, indent=2)
+        fh.write("\n")
+PYEOF
+rc=$(run_parity "$WORK/stale-run.out" "$WORK/stale-run.err" "$PARITY_SKILL" \
+  --baseline fake-baseline --target fake-target --runner "$FAKE_RUNNER" --out "$STALE_OUT")
+check_eq "parity stale: runner exit 2 is inconclusive, not stale parity (exit 2)" "2" "$rc"
+assert_json "parity stale: report inconclusive with no benchmarks" "$STALE_OUT/parity-report.json" \
+  'd["verdict"] == "inconclusive"
+   and d["baseline"]["benchmark"] is None and d["target"]["benchmark"] is None
+   and d["baseline"]["scored"] is False and d["target"]["scored"] is False
+   and d["baseline"]["exit_code"] == 2 and d["target"]["exit_code"] == 2'
+if [ ! -f "$STALE_OUT/baseline/benchmark.json" ] && [ ! -f "$STALE_OUT/target/benchmark.json" ]; then
+  ok "parity stale: old benchmarks removed before the run"
+else
+  ko "parity stale: old benchmarks removed before the run"
+fi
+if grep -q "exited 2" "$WORK/stale-run.err"; then
+  ok "parity stale: runner exit 2 explained on stderr"
+else
+  ko "parity stale: runner exit 2 explained on stderr"
+fi
+
 # --- 14. parity: usage and environment --------------------------------------------
 
 rc=$(run_parity "$WORK/pu1.out" "$WORK/pu1.err" "$PARITY_SKILL")

@@ -1741,6 +1741,12 @@ def run_side(side, profile, suite_path, out_dir):
         fail("no runner found: install agentware-evals or pass --runner 'cmd'", 2)
     side_out = os.path.join(out_dir, side)
     os.makedirs(side_out, exist_ok=True)
+    bench_path = os.path.join(side_out, "benchmark.json")
+    try:
+        # a stale benchmark from an earlier run must never be compared against
+        os.remove(bench_path)
+    except FileNotFoundError:
+        pass
     cmd = list(runner) + [
         "--suite", suite_path,
         "--model-profile", profile,
@@ -1764,11 +1770,15 @@ def run_side(side, profile, suite_path, out_dir):
     return {
         "model_profile": profile,
         "exit_code": proc.returncode,
-        "benchmark": os.path.join(side_out, "benchmark.json"),
+        # exit 2 (endpoint unreachable or misconfigured) is never scored: the
+        # side has no benchmark this run
+        "benchmark": bench_path if proc.returncode != 2 else None,
     }
 
 
 def load_bench(path):
+    if not path:
+        return None
     try:
         with open(path, "r", encoding="utf-8") as handle:
             return json.load(handle)
@@ -2052,9 +2062,11 @@ def main():
     base_bench = load_bench(base_info["benchmark"])
     targ_bench = load_bench(targ_info["benchmark"])
     if base_bench is None:
-        warn(warnings, "no baseline benchmark at %s — run inconclusive" % base_info["benchmark"])
+        warn(warnings, "no baseline benchmark at %s — run inconclusive"
+             % (base_info["benchmark"] or "the expected location"))
     if targ_bench is None:
-        warn(warnings, "no target benchmark at %s — run inconclusive" % targ_info["benchmark"])
+        warn(warnings, "no target benchmark at %s — run inconclusive"
+             % (targ_info["benchmark"] or "the expected location"))
     base_bench = base_bench or {}
     targ_bench = targ_bench or {}
     base_bench["_path"] = base_info["benchmark"]
