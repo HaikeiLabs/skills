@@ -3,7 +3,7 @@
 How each piece of a Claude setup (Claude Code, Claude Desktop) maps onto the
 Kei-governed harnesses — Codex, OpenCode, Cursor CLI, and Pi. `scan`
 inventories the Claude side; these tables say what each inventoried item
-becomes. The converters in later layers of plan P-0013 implement these
+becomes. The converters in later layers of this skill implement these
 tables; until then, apply them by hand.
 
 How to read this file:
@@ -18,7 +18,7 @@ How to read this file:
   could not be confirmed against a checked-in source when this table was
   written. Verify it before relying on it; never guess past it.
 - **Report, never drop.** An entry that has no Kei equivalent is surfaced to
-  the user as a review item, never silently skipped (plan decision W1b).
+  the user as a review item, never silently skipped.
 
 Claude-side file shapes below were confirmed by inspecting live configs:
 `~/.claude/settings.json` (`permissions.allow`, `permissions.deny`,
@@ -33,8 +33,8 @@ Claude-side file shapes below were confirmed by inspecting live configs:
 
 ## 1. Permissions: `settings.json` rules → kei policy rows
 
-Kei policy is the single permission layer after migration (plan decision D1:
-zero native permission duplication in the target harness). Two layers exist
+Kei policy is the single permission layer after migration: zero native
+permission duplication in the target harness. Two layers exist
 (`../kei-harness-policy/SKILL.md`):
 
 1. **Tool-call policies** — decided at run time by kei-proxy
@@ -149,7 +149,7 @@ Claude memory sources scan inventories under `memory`:
 | `<repo>/CLAUDE.local.md` | project memory, personal (`TODO(verify)`: current Claude Code form) |
 | Claude Desktop on-disk memory | none found on disk beyond the config file; the Desktop `memory/` dir scan checks for was absent. `TODO(verify)` whether Desktop exposes a documented on-disk memory file. |
 
-Targets, in preference order (plan decision W1d: preserve content, dedupe
+Targets, in preference order (preserve content, dedupe
 overlap, one shared file where possible):
 
 | Target harness | Where memory lives | Status |
@@ -236,7 +236,7 @@ kei-proxy listens on an owner-only Unix socket, `KEI_RUNTIME_SOCKET_PATH`
 (macOS default under `$TMPDIR`, Linux `/run/kei-proxy/runtime.sock`).
 Pi's adapter details: `../kei-pi-setup/SKILL.md`.
 
-**Models are not part of the move** (plan decision D2): a Kei model profile
+**Models are not part of the move**: a Kei model profile
 assigned to the agent decides the model, and Claude models remain available
 through it:
 
@@ -253,8 +253,8 @@ Details and failure modes: `../kei-model-profiles/SKILL.md`.
 go to stderr and into `warnings`). Exit codes: `0` inventory, `1` no Claude
 config found at all, `2` usage/environment error. Scan mutates nothing and
 redacts MCP `env` / `headers` values to `null` (they often hold secrets;
-`args` and `url` values are kept verbatim). The normative copy of this
-schema is captured as a wiki `contract_change` linked to plan P-0013.
+`args` and `url` values are kept verbatim). This schema section is the
+normative copy.
 
 | Key | Shape | Notes |
 |---|---|---|
