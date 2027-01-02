@@ -1,0 +1,281 @@
+{
+  "$defs": {
+    "_Case": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "prompt": {
+          "minLength": 1,
+          "title": "Prompt",
+          "type": "string"
+        },
+        "context": {
+          "$ref": "#/$defs/_Context"
+        },
+        "expect": {
+          "$ref": "#/$defs/_Expect"
+        },
+        "mocks": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Mocks",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "prompt",
+        "expect"
+      ],
+      "title": "_Case",
+      "type": "object"
+    },
+    "_Content": {
+      "additionalProperties": false,
+      "properties": {
+        "contains_all": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Contains All",
+          "type": "array"
+        },
+        "contains_any": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Contains Any",
+          "type": "array"
+        },
+        "regex": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Regex",
+          "type": "array"
+        },
+        "not_contains": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Not Contains",
+          "type": "array"
+        }
+      },
+      "title": "_Content",
+      "type": "object"
+    },
+    "_Context": {
+      "additionalProperties": true,
+      "properties": {
+        "role": {
+          "default": "",
+          "title": "Role",
+          "type": "string"
+        },
+        "groups": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "allowed_tools": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Allowed Tools"
+        }
+      },
+      "title": "_Context",
+      "type": "object"
+    },
+    "_Expect": {
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool"
+        },
+        "args": {
+          "additionalProperties": true,
+          "title": "Args",
+          "type": "object"
+        },
+        "required_arg_keys": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Required Arg Keys",
+          "type": "array"
+        },
+        "forbidden_arg_keys": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Forbidden Arg Keys",
+          "type": "array"
+        },
+        "forbidden_tools": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Forbidden Tools",
+          "type": "array"
+        },
+        "deny": {
+          "default": false,
+          "title": "Deny",
+          "type": "boolean"
+        },
+        "content": {
+          "$ref": "#/$defs/_Content"
+        }
+      },
+      "title": "_Expect",
+      "type": "object"
+    },
+    "_Function": {
+      "additionalProperties": true,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "title": "Parameters",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "_Function",
+      "type": "object"
+    },
+    "_Tool": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "function",
+          "title": "Type",
+          "type": "string"
+        },
+        "function": {
+          "$ref": "#/$defs/_Function"
+        }
+      },
+      "required": [
+        "type",
+        "function"
+      ],
+      "title": "_Tool",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "enum": [
+        "agentware.eval-suite.v1",
+        "agentware.eval-suite.v1.1"
+      ],
+      "title": "Schema",
+      "type": "string"
+    },
+    "suite": {
+      "title": "Suite",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "agent",
+        "skill"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "system_prompt": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "System Prompt"
+    },
+    "system_prompt_file": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "System Prompt File"
+    },
+    "tools": {
+      "items": {
+        "$ref": "#/$defs/_Tool"
+      },
+      "title": "Tools",
+      "type": "array"
+    },
+    "repeats": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Repeats",
+      "type": "integer"
+    },
+    "cases": {
+      "items": {
+        "$ref": "#/$defs/_Case"
+      },
+      "minItems": 1,
+      "title": "Cases",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "suite",
+    "kind",
+    "tools",
+    "cases"
+  ],
+  "title": "_Suite",
+  "type": "object"
+}

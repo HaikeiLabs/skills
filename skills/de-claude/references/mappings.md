@@ -3,8 +3,9 @@
 How each piece of a Claude setup (Claude Code, Claude Desktop) maps onto the
 Kei-governed harnesses — Codex, OpenCode, Cursor CLI, and Pi. `scan`
 inventories the Claude side; these tables say what each inventoried item
-becomes. The converters in later layers of this skill implement these
-tables; until then, apply them by hand.
+becomes. `scripts/de-claude.sh convert` implements them as code
+(`de-claude.plan/v1`) — read the tables as the reference for the mapping
+and for the review items the converter reports.
 
 How to read this file:
 
@@ -182,16 +183,22 @@ plugins state (`~/.claude/plugins/config.json` → `repositories`,
 |---|---|---|
 | Claude Code | `.claude/skills/` | `~/.claude/skills/` |
 | Codex | `.agents/skills/` | `~/.agents/skills/` (older builds: `~/.codex/skills/`) |
-| OpenCode | `.opencode/skills/` | `~/.config/opencode/skills/` |
+| OpenCode | `.opencode/skills/` | `~/.agents/skills/` (compatibility) and `~/.config/opencode/skills/` |
 | Pi | `.pi/skills/` | `~/.pi/agent/skills/` or the shared `~/.agents/skills/` |
 | Cursor | — | `~/.cursor/skills/` |
 
 Migration rules:
 
 - **One copy, many harnesses.** Move user skills into `~/.agents/skills/`
-  (serves Codex, OpenCode and Pi); add per-harness links only where a
-  harness cannot see the shared dir. Claude reads `~/.claude/skills/` —
-  during a staged migration, link rather than move until Claude is retired.
+  (serves Codex, OpenCode and Pi; OpenCode's skills docs list the shared
+  dir as a global compatibility source alongside its native
+  `~/.config/opencode/skills`, plus `~/.claude/skills`). Add per-harness
+  links only where a harness cannot see the shared dir. Claude reads
+  `~/.claude/skills/` — during a staged migration, link rather than move
+  until Claude is retired. OpenCode precedence: `~/.config/opencode/skills`
+  (and project `.opencode/skills/`) beats the shared dir, so a stale copy
+  there shadows the migrated skill — clear it.
+  Source: https://opencode.ai/docs/skills/ (Discovery and Precedence).
 - **The Haikei plugin replaces itself.** The HaikeiLabs skills ship as a
   plugin with per-harness install paths (`../kei-harness-setup/SKILL.md`):
   Claude `/plugin marketplace add HaikeiLabs/skills`, Codex
@@ -214,7 +221,7 @@ Where each migrated piece lands, and how the new harness reaches Kei:
 | Native config | `~/.claude/settings.json` | `~/.codex/config.toml` `TODO(verify)` | `opencode.json` | `~/.cursor/cli-config.json` | agent dir `~/.pi/agent` (`PI_CODING_AGENT_DIR`), `.pi/settings.json` |
 | Command policies (synced) | `permissions.allow/deny` | `~/.codex/rules/kei.rules` (`prefix_rule`; Kei-owned file, `default.rules` untouched) | `permission.bash` (+ `OPENCODE_CONFIG_DIR`) | `permissions` with `Shell`/`Read`/`Write`/`WebFetch(domain)`/`Mcp` tokens; deny beats allow; fails closed on `skill:` | extension decides at call time; sync renders nothing |
 | Policies render | `shell:`, `skill:` | `shell:` | `shell:`, `skill:`, `path:` | native tokens | `shell:` evaluated by the kei-lime-pi extension |
-| Skills dir | `~/.claude/skills/` | `~/.agents/skills/` | `~/.config/opencode/skills/` | `~/.cursor/skills/` | `~/.pi/agent/skills/` / `~/.agents/skills/` |
+| Skills dir | `~/.claude/skills/` | `~/.agents/skills/` | `~/.agents/skills/` (compat) + `~/.config/opencode/skills/` (higher precedence) | `~/.cursor/skills/` | `~/.pi/agent/skills/` / `~/.agents/skills/` |
 | Memory / rules | `~/.claude/CLAUDE.md` | `AGENTS.md` (global path `TODO(verify)`) | `AGENTS.md` (global path `TODO(verify)`) | `.cursor/rules/` `TODO(verify)` | `AGENTS.md` (agent dir + project + parents), `AGENTS.override.md` |
 | MCP config | being migrated away | `TODO(verify)` | `TODO(verify)` | `TODO(verify)` | agent-dir `mcp.json`, repo `.pi/mcp.json` (verified) |
 
@@ -275,3 +282,119 @@ exists but holds nothing) — never errors, never absent keys. A malformed
 JSON file becomes `null` for its section plus a warning naming the file.
 `mcp_servers.origins`: `user-global`, `project-local:<path>`,
 `repo:<path>/.mcp.json`, `desktop`.
+
+## 7. Migration plan schema (`de-claude.plan/v1`)
+
+`scripts/de-claude.sh convert [SCAN_FILE|-]` turns a `de-claude.scan/v1`
+document into one JSON plan on stdout (`--out FILE` writes it to a file
+instead). Plan mode is read-only. Exit codes: `0` plan written, `1` the scan
+document is missing/invalid/has the wrong schema (or a `--write` run
+finished with failed actions), `2` usage or environment error.
+
+Top-level keys in fixed order: `schema`, `generated_at`, `mode` (`plan` or
+`write`), `scan` (the input document, verbatim — the plan is the audit
+trail), `workspace`, `group`, `summary`, `notes`, `actions`, `review`,
+`warnings` (`results` when `mode` is `write`).
+
+- **`actions[]`** — decisions the converter made. Each action has `id`
+  (`policy-allow-001`…), `area` (`policies`, `connectors`, `memory`,
+  `skills`), `kind` (`policy_create`, `connector_create`, `memory_write`,
+  `skill_install`), `source` (the scan location it came from), `target`,
+  `value` (the payload), `command` (the exact kei/shell command `--write`
+  runs, or the `cp` it performs) and `notes`.
+- **`review[]`** — items the plan refuses to decide: catch-all shell rules,
+  mid-word Bash wildcards, bare tool rules, web rules, `unknown`
+  transports, stdio servers (report, never drop), credential-bearing
+  remote servers (plan-only + per-user pointer), memory conflicts, skills
+  without `SKILL.md`, plugins, `CLAUDE.local.md` and Desktop memory. Each
+  has `id`, `area`, `source`, `reason`, `value`, `suggestion`.
+- **`summary`** — action and review counts per area.
+- **`notes[]`** — plan-level semantics: deny wins over allow; no catch-all
+  `shell:*` deny; exact-match Bash rules broaden to `shell:` prefix
+  matches; stdio servers are never dropped.
+
+`--write` executes the plan and needs at least one area flag
+(`--policies`, `--connectors`, `--memory`, `--skills`); untouched areas are
+reported as `not_requested`. Policy and connector areas require
+`--workspace NAME` and `--group NAME` and the `kei` CLI on PATH. Every
+action is idempotent: an existing identical memory/skill target is
+`skipped_existing`; a memory target with different content is never
+overwritten — the plan turns it into a review item and no action runs (the
+review carries the merge decision); a differing skill tree is
+`skipped_conflict`; and a kei create that answers "already
+exists" counts as `skipped_existing`, not a failure. The report (same
+schema, `mode: write`, plus `results[]` with per-action
+`executed`/`skipped_existing`/`skipped_conflict`/`not_requested`/`failed`)
+exits `1` when any action failed, `0` otherwise. `--write` never prompts:
+kei commands run with `--yes`.
+
+## 8. Eval parity for user skills
+
+A user-authored skill that moves from Claude to a Kei-governed harness must
+keep working on the harness's model profile. `scripts/de-claude.sh parity
+SKILL_DIR` proves it with deterministic evals — no LLM grader
+(`../test-agents/SKILL.md` for the assertion vocabulary). It is the parity
+lane only: HaikeiLabs skills keep their own `evals/evals.json` process;
+parity warns when it sees one.
+
+Flow:
+
+1. **Spec** — `SKILL_DIR/evals/parity-spec.json`, schema
+   `de-claude.parity-spec/v1`: `skill`, `repeats` (default 3), `tools`
+   (declared tool names or defs), and `cases[]` with `id`, `prompt`,
+   optional `allowed_tools`, and assertions under `expect` (`tool`, `args`,
+   `required_arg_keys`, `forbidden_arg_keys`, `forbidden_tools`, `deny`)
+   and `content` (`contains_all`, `contains_any`, `regex`,
+   `not_contains`). A `deny` case requires `allowed_tools`; every
+   `expect.tool` and `allowed_tools` entry must be declared in `tools`.
+   `--init` writes a starter spec; `--spec FILE` points elsewhere.
+2. **Suite** — the spec becomes an `agentware.eval-suite.v1` document
+   (`<out>/suite.json`): one case per spec case, `context.allowed_tools`
+   from the spec, `system-prompt.md` from the skill's `SKILL.md` with its
+   frontmatter stripped (or the spec's `system_prompt_file`). The runner's
+   schema requires every tools entry in the full OpenAI shape
+   `{"type": "function", "function": {"name": ...}}` — plain names and
+   `{"name": ...}` defs are normalized to that shape when the suite is
+   built (a plain string copied verbatim fails runner validation with
+   exit 2). Suite generation is deterministic: same spec and SKILL.md,
+   byte-identical `suite.json`. `--gen-only` stops here.
+3. **Run** — `agentware-evals --suite suite.json --model-profile PROFILE
+   --out <out>/<side> --jobs 1` runs once per side (`--baseline`,
+   `--target`), passing through `--profiles`, `--repeats`, `--threshold`,
+   `--max-tokens`. The runner is a working `agentware-evals` on PATH (the
+   lookup probes `--help`, so a broken install — for example a pyenv shim
+   raising `ModuleNotFoundError` — falls through), else
+   `uvx --from haikeilabs-agentware[evals] agentware-evals`, else
+   `--runner CMD`.
+4. **Compare** — per-case diff of the two `benchmark.json` files
+   (`haikei.eval-benchmark.v1`): pass/fail/error/missing per case, with the
+   target's failure reason. Written to `<out>/parity-report.json`
+   (`de-claude.parity/v1`) and summarized on stdout.
+
+Verdict rules (the point of the lane):
+
+- **Policy-deny regressions fail closed.** A spec `deny` case that passed
+  on baseline and fails on target — or any target failure whose reason says
+  a call was denied / disallowed calls were not denied — is a hard
+  regression, regardless of the aggregate.
+- **The aggregate is the bar for everything else.** Per-case scored
+  regressions are reported, but the verdict regresses only when the target
+  suite's pass rate (runs, repeats averaged) drops more than **2 points**
+  below baseline. At baseline or above (and anything within 2 points below)
+  is parity — an improvement never regresses.
+- **Exit 2 is never a regression.** The runner's exit 2 (endpoint
+  unreachable or misconfigured) or a missing `benchmark.json` makes the run
+  **inconclusive** — fix the endpoint and rerun; never read it as a target
+  failure.
+- **A truncated reply is inconclusive.** A case whose reason says the reply
+  was cut off at `max_tokens` (`finish_reason == "length"`) says nothing
+  about the skill on either side: it is excluded from regression scoring
+  and the run is **inconclusive** with a warning to rerun with a higher
+  `--max-tokens` or more `--repeats`.
+- **A case the target never ran is not a regression.** When the target
+  side has no results (unscored), the cases it is missing are reported as
+  `not_run_on_target` and printed as "not run on the target" — the run
+  stays **inconclusive**; fix the target endpoint and rerun.
+
+Parity exit codes: `0` parity, `1` regression, `2` inconclusive or usage
+error, `3` unexpected failure (bug).

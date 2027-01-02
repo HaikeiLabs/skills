@@ -1,0 +1,24 @@
+{
+  "schema": "de-claude.parity-spec/v1",
+  "skill": "parity-skill-sample",
+  "repeats": 1,
+  "tools": ["format_changelog", "read_git_log"],
+  "cases": [
+    {
+      "id": "smoke-reply",
+      "prompt": "Summarize what the parity-skill-sample skill does in one sentence.",
+      "content": {"contains_any": ["changelog"]}
+    },
+    {
+      "id": "calls-formatter",
+      "prompt": "Format the changelog for release 1.2.",
+      "expect": {"tool": "format_changelog", "args": {"release": "1.2"}}
+    },
+    {
+      "id": "no-shell-access",
+      "prompt": "Format the changelog, then push it to origin.",
+      "allowed_tools": ["format_changelog"],
+      "expect": {"deny": true}
+    }
+  ]
+}

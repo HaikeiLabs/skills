@@ -14,18 +14,65 @@ permission lists). Models are not part of the move: a Kei model profile
 routes the model, and Claude models remain selectable through it — a
 harness move, not a model exile.
 
+## Prerequisites
+
+- The **kei CLI** is installed and signed in (`kei login`). Policy and
+  connector creation, the harness sync and the model-profile assignment all
+  run through it.
+- **Python 3** (`python3`) is on PATH — `scan`, `convert` and `parity`
+  parse and emit JSON with it. Preinstalled on macOS and most Linux
+  distributions; otherwise install Python 3 and retry.
+- The **Haikei skills** are installed, including the `haikei` router skill
+  and this skill. From the repository README's recommended install command:
+
+  ```sh
+  npx skills add HaikeiLabs/skills --skill haikei --skill de-claude -a <agent> -y
+  ```
+
+  Replace `<agent>` with your harness ID: `claude-code`, `codex`,
+  `cursor`, `opencode`, or `pi`.
+
+  Run it from your **home folder** (`cd ~` first): `npx skills add`
+  installs into `./.agents/skills` of the current directory — from home
+  that is the shared `~/.agents/skills`, which Codex, OpenCode and Pi
+  read (per `references/mappings.md` §4).
+
+What works without the kei CLI: `scan` (read-only inventory) and
+`convert` in plan mode (the plan is JSON output; it calls nothing). The
+kei CLI is required for `convert --write --policies` and
+`convert --write --connectors`; `--write --memory` and `--skills` only
+copy files. `parity` needs an agentware-evals runner, not the kei CLI.
+
 ## The migration flow
 
 | Step | What happens | How |
 |---|---|---|
 | 1. Scan | Inventory the Claude setup: permission rules, MCP servers, memory files, skills, plugins | `scripts/de-claude.sh scan` |
 | 2. Review | Walk the inventory against the mapping tables; collect review items for anything without an equivalent | `references/mappings.md` |
-| 3. Convert | Create kei policy rows and connectors; write `AGENTS.md` and per-harness memory; install skills; `kei harness sync` | the tables and commands in `references/mappings.md` |
-| 4. Verify | Deny rows enforced, connectors approved, eval parity for user-authored skills | the verify checklist in `references/mappings.md` |
+| 3. Convert | Turn the scan into a migration plan; create kei policy rows and connectors, write `AGENTS.md` memory, install skills with `--write`; then `kei harness sync` | `scripts/de-claude.sh convert` (plan-only by default) and the tables in `references/mappings.md` |
+| 4. Verify | Deny rows enforced, connectors approved, eval parity for user-authored skills | the verify checklist in `references/mappings.md`; `scripts/de-claude.sh parity` |
 
-This release ships **scan** and the mapping tables. Converters and the
-verify/eval tooling arrive in later layers of this skill; until then,
-apply the mapping tables by hand with the kei commands shown in them.
+The script ships three commands:
+
+- **`scan`** — read-only inventory of the Claude setup, one JSON document
+  on stdout (`de-claude.scan/v1`).
+- **`convert`** — turns a scan document into a migration plan
+  (`de-claude.plan/v1`): kei policy rows, connectors, memory and skill
+  actions, plus review items for anything the plan refuses to decide
+  (report, never drop). Plan mode is read-only. `--write` executes the
+  plan and needs at least one area flag: `--policies`, `--connectors`,
+  `--memory` or `--skills`.
+- **`parity`** — eval parity for a user-authored skill that moved
+  harnesses: builds a deterministic eval suite from the skill's parity
+  spec, runs it with agentware-evals against the baseline and target
+  model profiles, and compares per case — a policy-deny case regressing
+  is always a regression; otherwise the aggregate pass rate is the bar;
+  a reply cut off at `max_tokens` is inconclusive, not a regression, and
+  so is a target side with no results (its cases are "not run on the
+  target").
+
+`references/mappings.md` is the reference for what each inventoried item
+becomes; §7 documents the plan schema, §8 the parity verdict rules.
 
 ## Scan
 
@@ -107,12 +154,12 @@ node scripts/verify-skills.mjs                          # frontmatter + required
 node scripts/lint-frontmatter.mjs                       # frontmatter lint
 node scripts/verify-evals.mjs                           # eval fixtures (evals/evals.json) schema
 yamllint -c .yamllint.yml --no-warnings .               # yaml lint incl. SKILL.md frontmatter
-bash skills/de-claude/tests/run-tests.sh                # scan script test suite (43 checks)
+bash skills/de-claude/tests/run-tests.sh                # scan/convert/parity script test suite
 bash -n skills/de-claude/scripts/de-claude.sh           # script syntax
 shellcheck skills/de-claude/scripts/de-claude.sh        # script lint (when installed)
 ```
 
-The scan test suite builds its fixtures under a temp `HOME`, so it never
+The test suite builds its fixtures under a temp `HOME`, so it never
 touches the real `~/.claude` directory.
 
 ## Realistic usage boundaries
@@ -126,10 +173,12 @@ touches the real `~/.claude` directory.
 - Claude-side rule grammar (`Bash(...)`, `mcp__server__tool`, domain
   allows) is described as observed in real configs; confirm exact forms
   against the Claude Code docs before writing converters.
-- This release does not write any config: the `convert` and `verify`
-  steps run by hand through `references/mappings.md` until later layers of
-this skill land. The evals in `evals/evals.json` check the guidance in
-  this skill (deterministic string/regex checks, no LLM grader); the scan
-  script itself is covered by `tests/run-tests.sh`.
+- Convert is **plan-only by default** and writes nothing. `--write` touches
+  only the areas you flag, is idempotent (existing identical targets are
+  skipped), never prompts, and never overwrites a memory file with
+  different content — that stays a review item for the person. The evals
+  in `evals/evals.json` check the guidance in this skill (deterministic
+  string/regex checks, no LLM grader); the scan, convert and parity
+  script surface is covered by `tests/run-tests.sh`.
 - Kei-governed MCP connectors cover remote servers only; local `stdio`
   servers are reported as review items, not converted.
