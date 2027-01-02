@@ -391,6 +391,10 @@ Verdict rules (the point of the lane):
   about the skill on either side: it is excluded from regression scoring
   and the run is **inconclusive** with a warning to rerun with a higher
   `--max-tokens` or more `--repeats`.
+- **A case the target never ran is not a regression.** When the target
+  side has no results (unscored), the cases it is missing are reported as
+  `not_run_on_target` and printed as "not run on the target" — the run
+  stays **inconclusive**; fix the target endpoint and rerun.
 
 Parity exit codes: `0` parity, `1` regression, `2` inconclusive or usage
 error, `3` unexpected failure (bug).

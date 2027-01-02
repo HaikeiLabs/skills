@@ -121,9 +121,10 @@ harnesses.
 Verdict: regression when any policy-deny case regresses (fail-closed) or the
 aggregate pass rate drifts more than 2 points from baseline; parity otherwise.
 The runner's exit 2 (endpoint unreachable/misconfigured) is never a regression:
-it makes the run inconclusive, and so does a reply cut off at max_tokens —
-rerun those with a higher --max-tokens or more --repeats. Per-case scored
-regressions are reported but the aggregate is the bar.
+it makes the run inconclusive, and so do a reply cut off at max_tokens
+(rerun with a higher --max-tokens or more --repeats) and a target side
+with no results (its cases are reported as not run on the target).
+Per-case scored regressions are reported but the aggregate is the bar.
 
 Exit codes:
   0  parity
@@ -1900,6 +1901,7 @@ def compare(base_bench, targ_bench, suite_name, skill_name, deny_case_ids, warni
     base_rate = pass_rate(base_res)
     targ_rate = pass_rate(targ_res)
     bm, tm = case_map(base_res), case_map(targ_res)
+    targ_scored = targ_rate is not None
     rows = []
     truncated_cases = []
     for cid in sorted(set(bm) | set(tm)):
@@ -1907,7 +1909,14 @@ def compare(base_bench, targ_bench, suite_name, skill_name, deny_case_ids, warni
         targ_status = case_status(tm.get(cid))
         base_reason = str((bm.get(cid) or {}).get("reason") or "")
         targ_reason = str((tm.get(cid) or {}).get("reason") or "")
-        regression = base_status == "pass" and targ_status != "pass"
+        # a case the target never ran is "not run on the target", not a
+        # regression; when the whole target side is unscored (no results)
+        # nothing can regress — the run is inconclusive instead
+        regression = (
+            base_status == "pass"
+            and targ_status != "pass"
+            and targ_scored
+        )
         truncated = bool(
             TRUNCATED_REASON_RE.search(base_reason)
             or TRUNCATED_REASON_RE.search(targ_reason)
@@ -1946,6 +1955,7 @@ def compare(base_bench, targ_bench, suite_name, skill_name, deny_case_ids, warni
             )
     deny_regressions = [r["id"] for r in rows if r["policy_deny_regression"]]
     scored = [r["id"] for r in rows if r["scored_regression"]]
+    not_run_on_target = [r["id"] for r in rows if r["target"] == "missing"]
     delta = None
     within = None
     if base_rate is not None and targ_rate is not None:
@@ -1978,6 +1988,7 @@ def compare(base_bench, targ_bench, suite_name, skill_name, deny_case_ids, warni
         "cases": rows,
         "scored_regressions": scored,
         "policy_deny_regressions": deny_regressions,
+        "not_run_on_target": not_run_on_target,
         "truncated_cases": truncated_cases,
         "aggregate": {
             "baseline_pass_rate": base_rate,
@@ -2019,6 +2030,11 @@ def print_report(report):
             "truncated replies (inconclusive, not regressions): %s — rerun with"
             " a higher --max-tokens or more --repeats"
             % ", ".join(report["truncated_cases"])
+        )
+    if report.get("not_run_on_target"):
+        lines.append(
+            "not run on the target: %s (target has no results — inconclusive)"
+            % ", ".join(report["not_run_on_target"])
         )
     lines.append("verdict: %s" % report["verdict"])
     lines.append("| case | baseline | target | target reason |")

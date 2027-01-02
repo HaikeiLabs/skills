@@ -66,8 +66,10 @@ The script ships three commands:
   harnesses: builds a deterministic eval suite from the skill's parity
   spec, runs it with agentware-evals against the baseline and target
   model profiles, and compares per case — a policy-deny case regressing
-  is always a regression; otherwise the aggregate pass rate is the bar,
-  and a reply cut off at `max_tokens` is inconclusive, not a regression.
+  is always a regression; otherwise the aggregate pass rate is the bar;
+  a reply cut off at `max_tokens` is inconclusive, not a regression, and
+  so is a target side with no results (its cases are "not run on the
+  target").
 
 `references/mappings.md` is the reference for what each inventoried item
 becomes; §7 documents the plan schema, §8 the parity verdict rules.

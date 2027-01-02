@@ -855,6 +855,30 @@ assert_json "parity compare truncated: inconclusive, not a regression" \
    and next(r for r in d["cases"] if r["id"] == "calls-formatter")["truncated"] is True
    and any("--max-tokens" in w or "--repeats" in w for w in d["warnings"])'
 
+# A target side with no results (unscored) never turns its missing cases into
+# regressions: the run is inconclusive and the cases print as "not run on the
+# target", on stdout and in the report.
+cmp_parity "targetempty" "$HERE/fixtures/bench-baseline.json" \
+  "$HERE/fixtures/bench-target-empty.json" 2 inconclusive
+assert_json "parity compare targetempty: no regression lists, not-run reported" \
+  "$WORK/cmp-targetempty/parity-report.json" \
+  'd["verdict"] == "inconclusive" and d["scored_regressions"] == []
+   and d["policy_deny_regressions"] == []
+   and d["not_run_on_target"] == ["calls-formatter", "no-shell-access", "smoke-reply"]
+   and all(r["target"] == "missing" and not r["scored_regression"] for r in d["cases"])'
+if grep -q "not run on the target: calls-formatter, no-shell-access, smoke-reply" \
+  "$WORK/cmp-targetempty.out"; then
+  ok "parity compare targetempty: stdout lists the cases as not run on the target"
+else
+  ko "parity compare targetempty: stdout lists the cases as not run on the target"
+  sed 's/^/    /' "$WORK/cmp-targetempty.out" >&2
+fi
+if grep -q "scored regressions: calls-formatter" "$WORK/cmp-targetempty.out"; then
+  ko "parity compare targetempty: stdout does not list missing cases as regressions"
+else
+  ok "parity compare targetempty: stdout does not list missing cases as regressions"
+fi
+
 rc=0
 rc=$(run_parity "$WORK/cmp-missing.out" "$WORK/cmp-missing.err" \
   --compare "$HERE/fixtures/bench-baseline.json" "$WORK/nope.json" --out "$WORK/cmp-missing")
