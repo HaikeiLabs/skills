@@ -19,6 +19,9 @@ harness move, not a model exile.
 - The **kei CLI** is installed and signed in (`kei login`). Policy and
   connector creation, the harness sync and the model-profile assignment all
   run through it.
+- **Python 3** (`python3`) is on PATH — `scan`, `convert` and `parity`
+  parse and emit JSON with it. Preinstalled on macOS and most Linux
+  distributions; otherwise install Python 3 and retry.
 - The **Haikei skills** are installed, including the `haikei` router skill
   and this skill. From the repository README's recommended install command:
 
@@ -63,7 +66,8 @@ The script ships three commands:
   harnesses: builds a deterministic eval suite from the skill's parity
   spec, runs it with agentware-evals against the baseline and target
   model profiles, and compares per case — a policy-deny case regressing
-  is always a regression; otherwise the aggregate pass rate is the bar.
+  is always a regression; otherwise the aggregate pass rate is the bar,
+  and a reply cut off at `max_tokens` is inconclusive, not a regression.
 
 `references/mappings.md` is the reference for what each inventoried item
 becomes; §7 documents the plan schema, §8 the parity verdict rules.

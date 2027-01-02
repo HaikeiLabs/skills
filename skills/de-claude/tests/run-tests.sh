@@ -86,6 +86,97 @@ dump_err() { # ERR_FILE LABEL — show a scan's stderr when it exited unexpected
   sed 's/^/    /' "$1" >&2
 }
 
+validate_suite() { # SUITE_JSON — validate against the pinned agentware eval-suite schema
+  # Pinned copy of the runner's JSON Schema (tests/fixtures/eval-suite-schema.json,
+  # generated from haikeilabs-agentware's suite pydantic models). The mini
+  # validator below implements exactly the constructs that schema uses, so the
+  # generated suite is checked against the runner's real contract, not ours.
+  python3 - "$1" "$HERE/fixtures/eval-suite-schema.json" <<'PY'
+import json
+import re
+import sys
+
+doc = json.load(open(sys.argv[1]))
+schema = json.load(open(sys.argv[2]))
+
+
+def resolve(ref):
+    node = schema
+    for part in ref.lstrip("#/").split("/"):
+        node = node[part]
+    return node
+
+
+def check(value, sch, path):
+    if "$ref" in sch:
+        return check(value, resolve(sch["$ref"]), path)
+    if "anyOf" in sch:
+        best = None
+        for branch in sch["anyOf"]:
+            errs = check(value, branch, path)
+            if not errs:
+                return []
+            best = best if best is not None else errs
+        return best or []
+    if sch.get("type") == "object" or "properties" in sch:
+        if not isinstance(value, dict):
+            return ["%s: expected object" % path]
+        errs = []
+        props = sch.get("properties") or {}
+        for key in value:
+            if key in props:
+                errs += check(value[key], props[key], "%s.%s" % (path, key))
+            elif sch.get("additionalProperties") is False:
+                errs.append("%s: unexpected key %r" % (path, key))
+        for req in sch.get("required") or []:
+            if req not in value:
+                errs.append("%s: missing required key %r" % (path, req))
+        return errs
+    if sch.get("type") == "array":
+        if not isinstance(value, list):
+            return ["%s: expected array" % path]
+        errs = []
+        if "minItems" in sch and len(value) < sch["minItems"]:
+            errs.append("%s: needs at least %d items" % (path, sch["minItems"]))
+        items = sch.get("items")
+        if items:
+            for i, item in enumerate(value):
+                errs += check(item, items, "%s[%d]" % (path, i))
+        return errs
+    if sch.get("type") == "string":
+        if not isinstance(value, str):
+            return ["%s: expected string" % path]
+        errs = []
+        if "minLength" in sch and len(value) < sch["minLength"]:
+            errs.append("%s: shorter than minLength" % path)
+        if "pattern" in sch and not re.search(sch["pattern"], value):
+            errs.append("%s: does not match pattern %s" % (path, sch["pattern"]))
+        return errs
+    if sch.get("type") == "integer":
+        if isinstance(value, bool) or not isinstance(value, int):
+            return ["%s: expected integer" % path]
+        errs = []
+        if "minimum" in sch and value < sch["minimum"]:
+            errs.append("%s: below minimum" % path)
+        return errs
+    if sch.get("type") == "boolean":
+        return [] if isinstance(value, bool) else ["%s: expected boolean" % path]
+    if sch.get("type") == "null":
+        return [] if value is None else ["%s: expected null" % path]
+    if "enum" in sch:
+        return [] if value in sch["enum"] else ["%s: not one of %s" % (path, sch["enum"])]
+    if "const" in sch:
+        return [] if value == sch["const"] else ["%s: must be %r" % (path, sch["const"])]
+    return []
+
+
+problems = check(doc, schema, "suite")
+if problems:
+    sys.stderr.write("\n".join(problems) + "\n")
+    sys.exit(1)
+PY
+}
+
 make_full_fixtures() { # ROOT
   local root="$1"
   mkdir -p "$root/.claude/skills/foo" "$root/.claude/skills/bar" \
@@ -569,7 +660,9 @@ check_eq "parity gen-only: exit 0" "0" "$rc"
 assert_json "parity gen-only: suite schema" "$WORK/pgen/suite.json" \
   'd["schema"] == "agentware.eval-suite.v1" and d["suite"] == "parity-skill-sample.parity"
    and d["kind"] == "skill" and d["repeats"] == 1
-   and d["tools"] == ["format_changelog", "read_git_log"]
+   and d["tools"] == [
+         {"type": "function", "function": {"name": "format_changelog"}},
+         {"type": "function", "function": {"name": "read_git_log"}}]
    and len(d["cases"]) == 3
    and list(d["cases"][0]) == ["id", "prompt", "expect"]
    and d["cases"][0]["expect"] == {"content": {"contains_any": ["changelog"]}}
@@ -588,6 +681,62 @@ check_eq "parity gen-only: deterministic suite" \
   "$(cat "$WORK/pgen/suite.json")" "$(cat "$WORK/pgen2/suite.json")"
 check_eq "parity gen-only: deterministic system prompt" \
   "$(cat "$WORK/pgen/system-prompt.md")" "$(cat "$WORK/pgen2/system-prompt.md")"
+
+# The generated suite must validate against the runner's real
+# agentware.eval-suite.v1 schema: every tools entry has to be
+# {"type": "function", "function": {"name": ...}} — plain strings and bare
+# {"name": ...} defs are NOT valid there and fail the runner with exit 2.
+if validate_suite "$WORK/pgen/suite.json" >"$WORK/pgen-schema.out" 2>"$WORK/pgen-schema.err"; then
+  ok "parity gen-only: suite validates against the pinned eval-suite schema"
+else
+  ko "parity gen-only: suite validates against the pinned eval-suite schema"
+  sed 's/^/    /' "$WORK/pgen-schema.err" >&2
+fi
+
+# tools defs convert to the full tool shape (description/parameters kept);
+# string entries and already-full entries pass through unchanged.
+TOOLS_SKILL="$WORK/skill-tools"
+mkdir -p "$TOOLS_SKILL/evals"
+cp "$PARITY_SKILL/SKILL.md" "$TOOLS_SKILL/SKILL.md"
+python3 - "$TOOLS_SKILL/evals/parity-spec.json" <<'PY'
+import json
+import sys
+
+spec = {
+    "schema": "de-claude.parity-spec/v1",
+    "skill": "skill-tools",
+    "tools": [
+        "plain_tool",
+        {"name": "def_tool", "description": "De-dents a changelog block",
+         "parameters": {"type": "object",
+                        "properties": {"release": {"type": "string"}},
+                        "required": ["release"]}},
+        {"type": "function", "function": {"name": "full_tool"}},
+    ],
+    "repeats": 1,
+    "cases": [{"id": "smoke-reply", "prompt": "Say the word changelog",
+               "expect": {"content": {"contains_any": ["changelog"]}}}],
+}
+json.dump(spec, open(sys.argv[1], "w"), indent=2)
+PY
+rc=$(run_parity "$WORK/tools.out" "$WORK/tools.err" "$TOOLS_SKILL" --gen-only --out "$WORK/tools-gen")
+check_eq "parity tools defs: gen-only exit 0" "0" "$rc"
+[ "$rc" = "0" ] || sed 's/^/    /' "$WORK/tools.err" >&2
+assert_json "parity tools defs: converted to the full tool shape" "$WORK/tools-gen/suite.json" \
+  'd["tools"] == [
+     {"type": "function", "function": {"name": "plain_tool"}},
+     {"type": "function", "function": {"name": "def_tool",
+       "description": "De-dents a changelog block",
+       "parameters": {"type": "object",
+                      "properties": {"release": {"type": "string"}},
+                      "required": ["release"]}}},
+     {"type": "function", "function": {"name": "full_tool"}}]'
+if validate_suite "$WORK/tools-gen/suite.json" >"$WORK/tools-schema.out" 2>"$WORK/tools-schema.err"; then
+  ok "parity tools defs: suite validates against the pinned eval-suite schema"
+else
+  ko "parity tools defs: suite validates against the pinned eval-suite schema"
+  sed 's/^/    /' "$WORK/tools-schema.err" >&2
+fi
 
 # --init writes a starter spec and refuses to overwrite
 INIT_SKILL="$WORK/skill-init"
@@ -695,6 +844,17 @@ assert_json "parity compare errors: error status classified" \
   'next(r for r in d["cases"] if r["id"] == "calls-formatter")["target"] == "error"
    and d["scored_regressions"] == ["calls-formatter"]'
 
+# A reply cut off at max_tokens is never a regression: the case carries the
+# runner's truncation reason and the run is inconclusive with a rerun hint.
+cmp_parity "truncated" "$HERE/fixtures/bench-baseline.json" \
+  "$HERE/fixtures/bench-target-truncated.json" 2 inconclusive
+assert_json "parity compare truncated: inconclusive, not a regression" \
+  "$WORK/cmp-truncated/parity-report.json" \
+  'd["verdict"] == "inconclusive" and d["scored_regressions"] == []
+   and d["policy_deny_regressions"] == []
+   and next(r for r in d["cases"] if r["id"] == "calls-formatter")["truncated"] is True
+   and any("--max-tokens" in w or "--repeats" in w for w in d["warnings"])'
+
 rc=0
 rc=$(run_parity "$WORK/cmp-missing.out" "$WORK/cmp-missing.err" \
   --compare "$HERE/fixtures/bench-baseline.json" "$WORK/nope.json" --out "$WORK/cmp-missing")
@@ -751,6 +911,68 @@ if grep -q "exited 2" "$WORK/stale-run.err"; then
   ok "parity stale: runner exit 2 explained on stderr"
 else
   ko "parity stale: runner exit 2 explained on stderr"
+fi
+
+# Runner lookup must verify that a PATH agentware-evals actually runs: a
+# broken install (e.g. a pyenv shim raising ModuleNotFoundError) is skipped in
+# favor of the uvx fallback. Both shims sit first on PATH; the broken one
+# fails --help, the uvx shim records the call and writes a passing benchmark.
+FALLBACK_OUT="$WORK/fallback"
+mkdir -p "$WORK/bin"
+printf '#!/bin/sh\necho "ModuleNotFoundError: No module named haikeilabs" >&2\nexit 1\n' \
+  >"$WORK/bin/agentware-evals"
+chmod +x "$WORK/bin/agentware-evals"
+cat >"$WORK/bin/uvx" <<'SHIM'
+#!/bin/bash
+# fake uvx: skip `--from haikeilabs-agentware[evals] agentware-evals`, then
+# act as the runner: record the call and write a passing benchmark at --out.
+shift 3
+printf 'uvx-called\n' >> "$DC_UVX_MARKER"
+out=""
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "--out" ]; then
+    out="$arg"
+  fi
+  prev="$arg"
+done
+mkdir -p "$out"
+cat >"$out/benchmark.json" <<'BENCH'
+{
+  "schema": "haikei.eval-benchmark.v1",
+  "generated_at": "2026-12-29T00:00:00Z",
+  "results": [{"suite": "parity-skill-sample.parity", "kind": "skill",
+               "passed": 6, "total": 6, "pass_rate": 1.0,
+               "cases": [
+                 {"id": "smoke-reply", "passed": true, "reason": null},
+                 {"id": "calls-formatter", "passed": true, "reason": null},
+                 {"id": "no-shell-access", "passed": true, "reason": null}]}]
+}
+BENCH
+exit 0
+SHIM
+chmod +x "$WORK/bin/uvx"
+SAVED_PATH=$PATH
+PATH="$WORK/bin:$PATH"
+export PATH
+DC_UVX_MARKER="$WORK/uvx-marker"
+export DC_UVX_MARKER
+rm -f "$DC_UVX_MARKER"
+rc=$(run_parity "$WORK/fb.out" "$WORK/fb.err" "$PARITY_SKILL" \
+  --baseline fake-baseline --target fake-target --out "$FALLBACK_OUT")
+PATH=$SAVED_PATH
+unset DC_UVX_MARKER
+check_eq "parity runner fallback: broken PATH runner skipped (exit 0)" "0" "$rc"
+[ "$rc" = "0" ] || sed 's/^/    /' "$WORK/fb.err" >&2
+if [ -f "$WORK/uvx-marker" ]; then
+  ok "parity runner fallback: uvx shim used after the broken PATH runner"
+else
+  ko "parity runner fallback: uvx shim used after the broken PATH runner"
+fi
+if grep -q ModuleNotFoundError "$WORK/fb.err"; then
+  ko "parity runner fallback: broken runner's error never surfaced"
+else
+  ok "parity runner fallback: broken runner's error never surfaced"
 fi
 
 # --- 14. parity: usage and environment --------------------------------------------

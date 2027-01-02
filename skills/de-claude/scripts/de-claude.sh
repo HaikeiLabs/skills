@@ -114,14 +114,16 @@ harnesses.
   --gen-only           build suite.json + system-prompt.md and exit
   --compare A B        skip the runner: compare two benchmark.json files
   --suite-name NAME    suite name to extract in --compare mode (default: first)
-  --runner CMD         runner command (default: agentware-evals on PATH, else
-                       `uvx --from haikeilabs-agentware[evals] agentware-evals`)
+  --runner CMD         runner command (default: a working agentware-evals on
+                       PATH — a broken install falls back to `uvx --from
+                       haikeilabs-agentware[evals] agentware-evals`)
 
 Verdict: regression when any policy-deny case regresses (fail-closed) or the
 aggregate pass rate drifts more than 2 points from baseline; parity otherwise.
 The runner's exit 2 (endpoint unreachable/misconfigured) is never a regression:
-it makes the run inconclusive. Per-case scored regressions are reported but the
-aggregate is the bar.
+it makes the run inconclusive, and so does a reply cut off at max_tokens —
+rerun those with a higher --max-tokens or more --repeats. Per-case scored
+regressions are reported but the aggregate is the bar.
 
 Exit codes:
   0  parity
@@ -173,7 +175,7 @@ cmd_scan() {
   [ -z "$REPO" ] || [ -d "$REPO" ] || die "repo path is not a directory: $REPO"
 
   command -v python3 >/dev/null 2>&1 ||
-    die "python3 is required for JSON parsing but was not found on PATH"
+    die "python3 is required but was not found on PATH - install Python 3 and retry"
 
   if [ -n "$REPO" ]; then
     REPO=$(cd "$REPO" && pwd)
@@ -658,7 +660,7 @@ cmd_convert() {
   fi
 
   command -v python3 >/dev/null 2>&1 ||
-    die "python3 is required for JSON parsing but was not found on PATH"
+    die "python3 is required but was not found on PATH - install Python 3 and retry"
 
   local rc=0
   DE_CLAUDE_SCAN_FILE="$scan_file" \
@@ -1529,7 +1531,7 @@ cmd_parity() {
     die "parity requires a SKILL_DIR argument (or --compare A B)"
 
   command -v python3 >/dev/null 2>&1 ||
-    die "python3 is required for JSON parsing but was not found on PATH"
+    die "python3 is required but was not found on PATH - install Python 3 and retry"
 
   local rc=0
   DE_CLAUDE_SKILL_DIR="$skill_dir" \
@@ -1564,6 +1566,10 @@ SUITE_SCHEMA = "agentware.eval-suite.v1"
 
 ERROR_REASON_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(Error|Exception|Interrupt|Exit)\b")
 DENY_REASON_RE = re.compile(r"denied by policy|not denied|was denied", re.I)
+# the runner appends this to a case's reason when the reply was cut off at
+# max_tokens (finish_reason == "length"); a truncated reply says nothing about
+# the skill, so it must never be scored as a regression
+TRUNCATED_REASON_RE = re.compile(r"reply truncated at max_tokens", re.I)
 CASE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 CONTENT_KEYS = ("contains_all", "contains_any", "regex", "not_contains")
 EXPECT_KEYS = ("tool", "args", "required_arg_keys", "forbidden_arg_keys",
@@ -1624,6 +1630,10 @@ def load_spec(path):
             tool_names.append(tool)
         elif isinstance(tool, dict) and isinstance(tool.get("name"), str):
             tool_names.append(tool["name"])
+        elif (isinstance(tool, dict) and tool.get("type") == "function"
+              and isinstance(tool.get("function"), dict)
+              and isinstance(tool["function"].get("name"), str)):
+            tool_names.append(tool["function"]["name"])
         else:
             fail("parity spec: every tools entry needs a name", 2)
     ids = set()
@@ -1685,6 +1695,35 @@ def starter_spec(skill_name):
     }
 
 
+def suite_tools(tools):
+    # the runner's eval-suite schema requires the full OpenAI tool shape
+    # {"type": "function", "function": {"name": ...}}: plain strings and bare
+    # {"name": ...} defs fail validation there, so normalize while building
+    built = []
+    for tool in tools:
+        if isinstance(tool, str):
+            built.append({"type": "function", "function": {"name": tool}})
+        elif (isinstance(tool, dict) and tool.get("type") == "function"
+              and isinstance(tool.get("function"), dict)):
+            built.append(tool)  # already full shape — pass through
+        elif isinstance(tool, dict) and isinstance(tool.get("name"), str):
+            fn = {"name": tool["name"]}
+            if "description" in tool:
+                if not isinstance(tool["description"], str):
+                    fail("parity spec: tool %s: description must be a string"
+                         % tool["name"], 2)
+                fn["description"] = tool["description"]
+            if "parameters" in tool:
+                if not isinstance(tool["parameters"], dict):
+                    fail("parity spec: tool %s: parameters must be an object"
+                         % tool["name"], 2)
+                fn["parameters"] = tool["parameters"]
+            built.append({"type": "function", "function": fn})
+        else:
+            fail("parity spec: every tools entry needs a name", 2)
+    return built
+
+
 def build_suite(spec, skill_dir, spec_path, out_dir, suite_name):
     os.makedirs(out_dir, exist_ok=True)
     prompt_rel = "system-prompt.md"
@@ -1718,17 +1757,27 @@ def build_suite(spec, skill_dir, spec_path, out_dir, suite_name):
         "suite": suite_name,
         "kind": "skill",
         "system_prompt_file": prompt_rel,
-        "tools": spec.get("tools") or [],
+        "tools": suite_tools(spec.get("tools") or []),
         "repeats": int(spec.get("repeats", 3)),
         "cases": cases,
     }
+
+
+def runner_runs(cmd):
+    # a PATH candidate must actually run: a broken install (e.g. a pyenv shim
+    # raising ModuleNotFoundError) must fall through to the uvx fallback
+    try:
+        proc = subprocess.run(cmd + ["--help"], capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return proc.returncode == 0
 
 
 def runner_cmd():
     if os.environ.get("DE_CLAUDE_RUNNER"):
         return shlex.split(os.environ["DE_CLAUDE_RUNNER"])
     path = shutil.which("agentware-evals")
-    if path:
+    if path and runner_runs([path]):
         return [path]
     uvx = shutil.which("uvx")
     if uvx:
@@ -1852,26 +1901,49 @@ def compare(base_bench, targ_bench, suite_name, skill_name, deny_case_ids, warni
     targ_rate = pass_rate(targ_res)
     bm, tm = case_map(base_res), case_map(targ_res)
     rows = []
+    truncated_cases = []
     for cid in sorted(set(bm) | set(tm)):
         base_status = case_status(bm.get(cid))
         targ_status = case_status(tm.get(cid))
+        base_reason = str((bm.get(cid) or {}).get("reason") or "")
+        targ_reason = str((tm.get(cid) or {}).get("reason") or "")
         regression = base_status == "pass" and targ_status != "pass"
-        reason = str((tm.get(cid) or {}).get("reason") or "")
+        truncated = bool(
+            TRUNCATED_REASON_RE.search(base_reason)
+            or TRUNCATED_REASON_RE.search(targ_reason)
+        )
+        # a truncated reply says nothing about the skill on either side, so it
+        # is never scored as a regression; the run becomes inconclusive
         deny_reg = bool(
             regression
-            and (cid in deny_case_ids or DENY_REASON_RE.search(reason))
+            and not truncated
+            and (cid in deny_case_ids or DENY_REASON_RE.search(targ_reason))
         )
-        scored_reg = bool(regression and not deny_reg)
+        scored_reg = bool(regression and not deny_reg and not truncated)
         rows.append(
             {
                 "id": cid,
                 "baseline": base_status,
                 "target": targ_status,
+                "truncated": truncated,
                 "policy_deny_regression": deny_reg,
                 "scored_regression": scored_reg,
-                "target_reason": truncate(reason, 300),
+                "target_reason": truncate(targ_reason, 300),
             }
         )
+        if truncated:
+            sides = []
+            if TRUNCATED_REASON_RE.search(base_reason):
+                sides.append("baseline")
+            if TRUNCATED_REASON_RE.search(targ_reason):
+                sides.append("target")
+            truncated_cases.append(cid)
+            warn(
+                warnings,
+                "case %s: reply cut off at max_tokens (%s side) — a truncated "
+                "reply is not a regression; rerun with a higher --max-tokens "
+                "or more --repeats" % (cid, " and ".join(sides)),
+            )
     deny_regressions = [r["id"] for r in rows if r["policy_deny_regression"]]
     scored = [r["id"] for r in rows if r["scored_regression"]]
     delta = None
@@ -1881,6 +1953,8 @@ def compare(base_bench, targ_bench, suite_name, skill_name, deny_case_ids, warni
         within = delta >= -0.02 - 1e-9  # improvements never regress; the bar is 2 points below baseline
     scored_run = base_rate is not None and targ_rate is not None
     if not scored_run:
+        verdict = "inconclusive"
+    elif truncated_cases:
         verdict = "inconclusive"
     elif deny_regressions or not within:
         verdict = "regression"
@@ -1904,6 +1978,7 @@ def compare(base_bench, targ_bench, suite_name, skill_name, deny_case_ids, warni
         "cases": rows,
         "scored_regressions": scored,
         "policy_deny_regressions": deny_regressions,
+        "truncated_cases": truncated_cases,
         "aggregate": {
             "baseline_pass_rate": base_rate,
             "target_pass_rate": targ_rate,
@@ -1939,6 +2014,12 @@ def print_report(report):
             ", ".join(report["scored_regressions"]) or "none",
         )
     )
+    if report.get("truncated_cases"):
+        lines.append(
+            "truncated replies (inconclusive, not regressions): %s — rerun with"
+            " a higher --max-tokens or more --repeats"
+            % ", ".join(report["truncated_cases"])
+        )
     lines.append("verdict: %s" % report["verdict"])
     lines.append("| case | baseline | target | target reason |")
     lines.append("| --- | --- | --- | --- |")

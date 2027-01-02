@@ -351,13 +351,19 @@ Flow:
 2. **Suite** — the spec becomes an `agentware.eval-suite.v1` document
    (`<out>/suite.json`): one case per spec case, `context.allowed_tools`
    from the spec, `system-prompt.md` from the skill's `SKILL.md` with its
-   frontmatter stripped (or the spec's `system_prompt_file`). Suite
-   generation is deterministic: same spec and SKILL.md, byte-identical
-   `suite.json`. `--gen-only` stops here.
+   frontmatter stripped (or the spec's `system_prompt_file`). The runner's
+   schema requires every tools entry in the full OpenAI shape
+   `{"type": "function", "function": {"name": ...}}` — plain names and
+   `{"name": ...}` defs are normalized to that shape when the suite is
+   built (a plain string copied verbatim fails runner validation with
+   exit 2). Suite generation is deterministic: same spec and SKILL.md,
+   byte-identical `suite.json`. `--gen-only` stops here.
 3. **Run** — `agentware-evals --suite suite.json --model-profile PROFILE
    --out <out>/<side> --jobs 1` runs once per side (`--baseline`,
    `--target`), passing through `--profiles`, `--repeats`, `--threshold`,
-   `--max-tokens`. The runner is `agentware-evals` on PATH, else
+   `--max-tokens`. The runner is a working `agentware-evals` on PATH (the
+   lookup probes `--help`, so a broken install — for example a pyenv shim
+   raising `ModuleNotFoundError` — falls through), else
    `uvx --from haikeilabs-agentware[evals] agentware-evals`, else
    `--runner CMD`.
 4. **Compare** — per-case diff of the two `benchmark.json` files
@@ -380,6 +386,11 @@ Verdict rules (the point of the lane):
   unreachable or misconfigured) or a missing `benchmark.json` makes the run
   **inconclusive** — fix the endpoint and rerun; never read it as a target
   failure.
+- **A truncated reply is inconclusive.** A case whose reason says the reply
+  was cut off at `max_tokens` (`finish_reason == "length"`) says nothing
+  about the skill on either side: it is excluded from regression scoring
+  and the run is **inconclusive** with a warning to rerun with a higher
+  `--max-tokens` or more `--repeats`.
 
 Parity exit codes: `0` parity, `1` regression, `2` inconclusive or usage
 error, `3` unexpected failure (bug).
